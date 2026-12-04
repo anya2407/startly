@@ -1,0 +1,225 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Startup Profile — Startly{% endblock %}
+
+{% block content %}
+<section class="section compact profile-page">
+    <article class="card profile-card">
+        <header class="profile-page-header">
+            <div id="startup-profile-heading" class="profile-heading-content">
+                <div class="loading">Loading your startup profile…</div>
+            </div>
+            <div class="profile-page-actions">
+                <a class="btn btn-secondary" href="/startup-dashboard/">Dashboard</a>
+                <button id="startup-edit-toggle" class="btn btn-primary" type="button" hidden>Edit Profile</button>
+            </div>
+        </header>
+        <div id="startup-profile-message" aria-live="polite"></div>
+        <div id="startup-profile-view" class="profile-summary" hidden></div>
+        <form id="startup-profile-form" class="profile-edit-form" enctype="multipart/form-data" hidden>
+            {% csrf_token %}
+            <div class="profile-avatar-editor">
+                <div id="startup-avatar-preview"></div>
+                <div class="form-group">
+                    <label for="startup-picture">Profile picture</label>
+                    <input id="startup-picture" name="profile_picture" type="file" accept=".jpg,.jpeg,.png,.webp">
+                    <small>JPG, PNG or WebP · up to 5 MB</small>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="startup-name">Startup name</label>
+                    <input id="startup-name" name="name" maxlength="200" required>
+                </div>
+                <div class="form-group">
+                    <label for="startup-industry">Industry</label>
+                    <input id="startup-industry" name="industry" maxlength="100">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="startup-location">Location</label>
+                    <input id="startup-location" name="location" maxlength="200">
+                </div>
+                <div class="form-group">
+                    <label for="startup-website">Website</label>
+                    <input id="startup-website" name="website" type="url">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="startup-stage">Startup stage</label>
+                    <select id="startup-stage">
+                        <option value="">Select stage</option>
+                        <option value="IDEA">Idea stage</option>
+                        <option value="MVP">MVP stage</option>
+                        <option value="EARLY">Early-stage startup</option>
+                        <option value="GROWTH">Growth stage</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="startup-hiring">Hiring status</label>
+                    <select id="startup-hiring">
+                        <option value="false">Not currently hiring</option>
+                        <option value="true">Currently hiring</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="startup-description">About your startup</label>
+                <textarea id="startup-description" name="description" rows="5" required></textarea>
+            </div>
+            <div class="profile-form-actions">
+                <button class="btn btn-primary" type="submit">Save Profile</button>
+                <button id="startup-edit-cancel" class="btn btn-secondary" type="button">Cancel</button>
+            </div>
+        </form>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const startupProfileCsrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+const startupStageLabels = {
+    IDEA: "Idea stage",
+    MVP: "MVP stage",
+    EARLY: "Early-stage startup",
+    GROWTH: "Growth stage"
+};
+let startupProfile = null;
+let fundraisingProfile = null;
+let startupEditMode = false;
+
+async function startupProfileApi(path, options = {}) {
+    options.headers = options.headers || {};
+    options.headers["X-CSRFToken"] = startupProfileCsrf;
+    if (options.body && !(options.body instanceof FormData)) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(path, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) {
+        const detail = data?.detail || Object.entries(data || {}).map(
+            ([key, value]) => `${key}: ${Array.isArray(value) ? value.join(" ") : value}`
+        ).join(" ");
+        throw new Error(detail || "The request could not be completed.");
+    }
+    return data;
+}
+
+function startupProfileMessage(message, isError = false) {
+    const target = document.getElementById("startup-profile-message");
+    target.className = isError ? "alert alert-error" : "alert alert-success";
+    target.textContent = message;
+}
+
+function fillStartupForm() {
+    document.getElementById("startup-name").value = startupProfile.name || "";
+    document.getElementById("startup-industry").value = startupProfile.industry || "";
+    document.getElementById("startup-location").value = startupProfile.location || "";
+    document.getElementById("startup-website").value = startupProfile.website || "";
+    document.getElementById("startup-description").value = startupProfile.description || "";
+    document.getElementById("startup-hiring").value = String(startupProfile.is_hiring);
+    document.getElementById("startup-stage").value = fundraisingProfile?.stage || "";
+    document.getElementById("startup-avatar-preview").innerHTML =
+        profileAvatarMarkup(startupProfile.profile_picture, startupProfile.name || "Startup");
+}
+
+function renderStartupProfile() {
+    const name = startupProfile.name || "Startup";
+    const stage = startupStageLabels[fundraisingProfile?.stage] || "Stage not set";
+    document.getElementById("startup-profile-heading").innerHTML = `
+        <div class="profile-avatar-wrap">${profileAvatarMarkup(startupProfile.profile_picture, name)}</div>
+        <div>
+            <div class="eyebrow">${escapeHtml(startupProfile.industry || "STARTUP")}</div>
+            <h1>${escapeHtml(name)}</h1>
+            <p class="profile-muted">${escapeHtml(startupProfile.location || "Location not specified")} · ${escapeHtml(stage)}</p>
+        </div>
+    `;
+    document.getElementById("startup-profile-view").innerHTML = `
+        <section class="profile-section">
+            <h2>About</h2>
+            <p>${escapeHtml(startupProfile.description || "Add a short description of your startup.")}</p>
+            <div class="profile-links">
+                ${startupProfile.website ? `<a href="${escapeHtml(startupProfile.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>` : ""}
+                <span class="status ${startupProfile.is_hiring ? "status-open" : "status-muted"}">
+                    ${startupProfile.is_hiring ? "Hiring" : "Not currently hiring"}
+                </span>
+            </div>
+        </section>
+    `;
+    fillStartupForm();
+    document.getElementById("startup-edit-toggle").hidden = false;
+    document.getElementById("startup-profile-view").hidden = startupEditMode;
+    document.getElementById("startup-profile-form").hidden = !startupEditMode;
+}
+
+async function loadStartupProfile() {
+    try {
+        startupProfile = await startupProfileApi("/api/startups/me/");
+        try {
+            fundraisingProfile = await startupProfileApi("/api/fundraising/me/");
+        } catch (error) {
+            if (!error.message.includes("Fundraising profile not found")) throw error;
+            fundraisingProfile = null;
+        }
+        renderStartupProfile();
+    } catch (error) {
+        startupProfileMessage(error.message || "Could not load startup profile.", true);
+    }
+}
+
+function setStartupEditMode(enabled) {
+    startupEditMode = enabled;
+    document.getElementById("startup-profile-view").hidden = enabled;
+    document.getElementById("startup-profile-form").hidden = !enabled;
+    document.getElementById("startup-edit-toggle").textContent =
+        enabled ? "View Profile" : "Edit Profile";
+    document.getElementById("startup-profile-message").textContent = "";
+    if (!enabled) fillStartupForm();
+}
+
+document.getElementById("startup-edit-toggle").addEventListener("click", () => {
+    setStartupEditMode(!startupEditMode);
+});
+document.getElementById("startup-edit-cancel").addEventListener("click", () => {
+    setStartupEditMode(false);
+});
+document.getElementById("startup-picture").addEventListener("change", event => {
+    const picture = event.target.files[0];
+    if (picture) {
+        document.getElementById("startup-avatar-preview").innerHTML =
+            profileAvatarMarkup(URL.createObjectURL(picture), "Selected profile picture");
+    }
+});
+document.getElementById("startup-profile-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    if (!formData.get("profile_picture")?.size) formData.delete("profile_picture");
+    const stage = document.getElementById("startup-stage").value;
+    const stageChanged = stage && (!fundraisingProfile || stage !== fundraisingProfile.stage);
+    formData.set("is_hiring", document.getElementById("startup-hiring").value);
+    try {
+        await startupProfileApi("/api/startups/me/", {
+            method: "PATCH",
+            body: formData
+        });
+        if (stageChanged) {
+            const stageData = {stage};
+            await startupProfileApi("/api/fundraising/me/", {
+                method: fundraisingProfile ? "PATCH" : "POST",
+                body: stageData
+            });
+        }
+        startupEditMode = false;
+        await loadStartupProfile();
+        startupProfileMessage("Profile saved.");
+    } catch (error) {
+        startupProfileMessage(error.message || "Could not save your profile.", true);
+    }
+});
+document.addEventListener("DOMContentLoaded", loadStartupProfile);
+</script>
+{% endblock %}

@@ -8,7 +8,8 @@
 
     <div>
         <div class="eyebrow">STARTUP DASHBOARD</div>
-        <h1>Manage your hiring.</h1>
+        <h1>Welcome, {{ welcome_name }}!</h1>
+        <p>Manage your team, hiring and fundraising opportunities.</p>
     </div>
 
 </section>
@@ -18,7 +19,7 @@
     <div class="dashboard-actions">
 
         <a
-            class="btn btn-primary"
+            class="btn btn-secondary"
             href="/students/"
         >
             Browse students →
@@ -38,18 +39,12 @@
         >
             Post a job →
         </a>
-
-    </div>
-
-</section>
-
-<section class="section compact">
-
-    <div id="startup-summary" class="card">
-
-        <div class="loading">
-            Loading your startup...
-        </div>
+        <a
+            href="/fundraising-profile/"
+            class="btn btn-secondary"
+        >
+            Fundraising Profile →
+        </a>
 
     </div>
 
@@ -87,6 +82,10 @@
                 <input id="job-location" name="location" maxlength="200" placeholder="Remote, Bengaluru, etc.">
             </div>
             <div class="form-group">
+                <label for="job-duration">Duration</label>
+                <input id="job-duration" name="duration" maxlength="100" placeholder="e.g. 3 months, 6 months, or permanent">
+            </div>
+            <div class="form-group">
                 <label for="job-employment-type">Employment type</label>
                 <select id="job-employment-type" name="employment_type" required>
                     <option value="Internship">Internship</option>
@@ -94,6 +93,17 @@
                     <option value="Part-time">Part-time</option>
                     <option value="Contract">Contract</option>
                 </select>
+            </div>
+            <div class="form-group">
+                <label for="job-requirements">What the company requires</label>
+                <textarea id="job-requirements" name="requirements" rows="4" placeholder="Experience, qualifications, availability, or other expectations"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Required skills</label>
+                <p class="profile-muted">Choose the skills students should have. These appear on the job and are used by Match.</p>
+                <div id="job-required-skill-options" class="checkbox-list job-required-skill-options" aria-live="polite">
+                    <span class="filter-loading">Loading skills…</span>
+                </div>
             </div>
             <div id="job-opening-result" aria-live="polite"></div>
             <button id="job-opening-submit" class="btn btn-primary" type="submit">
@@ -110,10 +120,6 @@
 <script>
 
 async function loadStartupDashboard() {
-
-    const summaryBox =
-        document.getElementById("startup-summary");
-
     try {
 
         const response =
@@ -131,58 +137,14 @@ async function loadStartupDashboard() {
             "applications-link"
         ).href =
             `/startup/${startup.id}/applications/`;
-
-        summaryBox.innerHTML = `
-
-            <div class="eyebrow">
-                ${escapeHtml(
-                    startup.industry || "STARTUP"
-                )}
-            </div>
-
-            <h2>
-                ${escapeHtml(startup.name)}
-            </h2>
-
-            <p>
-                ${escapeHtml(startup.description)}
-            </p>
-
-            <div class="meta-row">
-
-                <span>
-                    📍
-                    ${escapeHtml(
-                        startup.location ||
-                        "Location not specified"
-                    )}
-                </span>
-
-                <span
-                    class="status ${
-                        startup.is_hiring
-                            ? "status-open"
-                            : "status-muted"
-                    }"
-                >
-                    ${
-                        startup.is_hiring
-                            ? "Hiring"
-                            : "Not hiring"
-                    }
-                </span>
-
-            </div>
-
-        `;
-        await loadStartupJobs();
+        await Promise.all([
+            loadStartupJobs(),
+            loadAvailableJobSkills(),
+        ]);
 
     } catch (error) {
-
-        summaryBox.innerHTML =
-            errorBox(
-                "Could not load your startup."
-            );
+        document.getElementById("startup-jobs").innerHTML =
+            errorBox("Could not load your startup or job postings.");
 
     }
 }
@@ -199,18 +161,27 @@ async function loadStartupJobs() {
         }
         jobsBox.innerHTML = jobs.length
             ? jobs.map(job => `
-                <article class="card result-card">
-                    <div class="card-topline">
-                        <span class="eyebrow">${escapeHtml(job.employment_type)}</span>
-                        <span class="status ${job.is_open ? "status-open" : "status-muted"}">
-                            ${job.is_open ? "Open" : "Closed"}
-                        </span>
-                    </div>
-                    <h3>${escapeHtml(job.title)}</h3>
-                    <p>${escapeHtml(job.description)}</p>
-                    <div class="meta-row">
-                        <span>📍 ${escapeHtml(job.location || "Location not specified")}</span>
-                    </div>
+                <article class="card result-card job-posting-card">
+                    <a class="job-summary-link" href="/startup/${window.startupId}/jobs/${job.id}/">
+                        <div class="card-topline">
+                            <span class="status ${job.is_open ? "status-open" : "status-muted"}">
+                                ${job.is_open ? "Open" : "Closed"}
+                            </span>
+                        </div>
+                        <h3>${escapeHtml(job.title)}</h3>
+                        <div class="tag-list">
+                            ${(job.required_skills || []).map(skill => `<span class="tag">${escapeHtml(skill)}</span>`).join("") || '<span class="profile-muted">No required skills listed</span>'}
+                        </div>
+                        <div class="meta-row">
+                            <span>📍 ${escapeHtml(job.location || "Location not specified")}</span>
+                        </div>
+                    </a>
+                    <button class="btn ${job.is_open ? "btn-danger" : "btn-secondary"} btn-small job-close-button"
+                        type="button" data-job-toggle="${job.id}" data-open="${job.is_open}"
+                        aria-label="${job.is_open ? "Close" : "Reopen"} ${escapeHtml(job.title)}">
+                        ${job.is_open ? "Close job" : "Reopen job"}
+                    </button>
+                    <p class="profile-action-message" data-job-message role="status" aria-live="polite"></p>
                 </article>
             `).join("")
             : emptyBox("No job openings posted yet.");
@@ -218,6 +189,57 @@ async function loadStartupJobs() {
         jobsBox.innerHTML = errorBox(error.message || "Could not load your job postings.");
     }
 }
+
+async function loadAvailableJobSkills() {
+    const options = document.getElementById("job-required-skill-options");
+    try {
+        const response = await fetch("/api/students/skills/");
+        const skills = await response.json();
+        if (!response.ok) {
+            throw new Error(skills.detail || "Could not load available skills.");
+        }
+        options.innerHTML = skills.length
+            ? skills.map(skill => `
+                <label class="skill-checkbox">
+                    <input type="checkbox" name="required_skill_ids" value="${skill.id}">
+                    <span>${escapeHtml(skill.name)}</span>
+                </label>
+            `).join("")
+            : '<span class="profile-muted">No skills are available yet.</span>';
+    } catch (error) {
+        options.innerHTML = `<span class="filter-error">${escapeHtml(error.message || "Could not load available skills.")}</span>`;
+    }
+}
+
+document.getElementById("startup-jobs").addEventListener("click", async event => {
+    const button = event.target.closest("[data-job-toggle]");
+    if (!button) return;
+
+    const message = button.closest(".card").querySelector("[data-job-message]");
+    button.disabled = true;
+    message.textContent = "";
+    try {
+        const response = await fetch(
+            `/api/startups/jobs/${button.dataset.jobToggle}/`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+                },
+                body: JSON.stringify({is_open: button.dataset.open !== "true"}),
+            }
+        );
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || data.error || "Could not update this job.");
+        }
+        await loadStartupJobs();
+    } catch (error) {
+        message.textContent = error.message || "Could not update this job.";
+        button.disabled = false;
+    }
+});
 
 document.getElementById("job-opening-form-fields").addEventListener(
     "submit",
@@ -245,7 +267,14 @@ document.getElementById("job-opening-form-fields").addEventListener(
                         title: formData.get("title").trim(),
                         description: formData.get("description").trim(),
                         location: formData.get("location").trim(),
+                        duration: formData.get("duration").trim(),
                         employment_type: formData.get("employment_type"),
+                        requirements: formData.get("requirements").trim(),
+                        required_skill_ids: [
+                            ...form.querySelectorAll(
+                                "[name=required_skill_ids]:checked"
+                            ),
+                        ].map(input => Number(input.value)),
                         is_open: true
                     })
                 }

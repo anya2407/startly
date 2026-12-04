@@ -1,0 +1,242 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}{{ profile_slug }} — Startly{% endblock %}
+
+{% block content %}
+<section class="section public-profile-shell">
+    <article id="published-profile" class="card public-profile">
+        <div class="loading">Loading published startup profile…</div>
+    </article>
+    <div id="investor-startup-actions" class="card" hidden style="padding: 24px; margin-top: 20px;"></div>
+    <input id="public-profile-csrf" type="hidden" value="{{ csrf_token }}">
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const publicProfileSlug = "{{ profile_slug|escapejs }}";
+let publicFundingRequirements = [];
+
+function publicSection(title, body) {
+    return `<section class="public-profile-section"><h2>${title}</h2>${body || "<p>Not provided.</p>"}</section>`;
+}
+
+function publicDilutionEstimate(item) {
+    const dilution = item.estimated_equity_dilution_percentage;
+    return `<article class="dilution-estimate">
+        <h3>${escapeHtml(item.funding_stage_label)} · ${escapeHtml(item.currency)} ${escapeHtml(Number(item.funding_amount || 0).toLocaleString("en-IN"))} sought</h3>
+        <strong>${dilution == null ? "Estimated dilution unavailable" : `Estimated dilution: ${escapeHtml(dilution)}%`}</strong>
+        <p>${dilution == null
+            ? "A positive funding amount and current valuation are needed to estimate dilution."
+            : "Assumes the current valuation is pre-money and the full amount sought is invested. Actual terms may differ."}</p>
+    </article>`;
+}
+
+async function loadPublishedProfile() {
+    const root = document.getElementById("published-profile");
+    try {
+        const response = await fetch(`/api/fundraising/public/${encodeURIComponent(publicProfileSlug)}/`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "This profile is not available.");
+        publicFundingRequirements = data.funding_requirements || [];
+
+        const overview = data.overview || {};
+        root.innerHTML = `
+            <header class="public-profile-header">
+                ${overview.logo ? `<img class="public-startup-logo" src="${escapeHtml(overview.logo)}" alt="">` : ""}
+                <div><div class="eyebrow">${escapeHtml(data.startup?.industry || "STARTUP")}</div>
+                <h1>${escapeHtml(data.startup?.name || "Startup")}</h1>
+                <p class="public-tagline">${escapeHtml(overview.tagline || "")}</p>
+                <div class="meta-row"><span>${escapeHtml([overview.city, overview.state, overview.country].filter(Boolean).join(", "))}</span>
+                ${data.startup?.website ? `<a href="${escapeHtml(data.startup.website)}" rel="noopener noreferrer" target="_blank">Website ↗</a>` : ""}</div></div>
+            </header>
+            ${data.overview ? publicSection("About the startup", `<p>${escapeHtml(overview.description || "")}</p><p>Founded ${escapeHtml(overview.founding_year || "—")} · ${escapeHtml(overview.stage || "")}</p><p>Business models: ${escapeHtml((overview.business_models || []).join(", "))}</p>`) : ""}
+            ${data.problem_solution ? publicSection("Problem and solution", `<h3>Problem</h3><p>${escapeHtml(data.problem_solution.problem_statement)}</p><h3>Solution</h3><p>${escapeHtml(data.problem_solution.proposed_solution)}</p><h3>Target audience</h3><p>${escapeHtml(data.problem_solution.target_audience)}</p><h3>What makes us different</h3><p>${escapeHtml(data.problem_solution.usp)}</p>`) : ""}
+            ${data.products ? publicSection("Product showcase", data.products.map(item => `<article class="public-product">${item.screenshots ? `<img src="${escapeHtml(item.screenshots)}" alt="">` : ""}<h3>${escapeHtml(item.product_name)}</h3><p>${escapeHtml(item.description)}</p><p>${escapeHtml(item.development_stage)} · ${escapeHtml(item.technologies_used)}</p>${item.product_url ? `<a href="${escapeHtml(item.product_url)}" target="_blank" rel="noopener noreferrer">Explore product ↗</a>` : ""}${item.demo_video_url ? `<a href="${escapeHtml(item.demo_video_url)}" target="_blank" rel="noopener noreferrer">Watch demo ↗</a>` : ""}</article>`).join("") || "<p>Product information coming soon.</p>") : ""}
+            ${data.team_members ? publicSection("Founding team", data.team_members.map(item => `<article class="public-team-member">${item.profile_picture ? `<img src="${escapeHtml(item.profile_picture)}" alt="">` : ""}<h3>${escapeHtml(item.full_name)}</h3><p>${escapeHtml(item.designation)}</p><p>${escapeHtml(item.skills)}</p><p>${escapeHtml(item.previous_experience)}</p>${item.linkedin_url ? `<a href="${escapeHtml(item.linkedin_url)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>` : ""}</article>`).join("") || "<p>Team information coming soon.</p>") : ""}
+            ${data.achievements ? publicSection("Traction and achievements", data.achievements.map(item => `<p>${escapeHtml(item.customers_users ?? "—")} customers/users · ${escapeHtml(item.paying_customers ?? "—")} paying customers · ${escapeHtml(item.monthly_active_users ?? "—")} monthly active users · ${item.revenue ? `${escapeHtml(item.revenue)} revenue` : "Revenue not disclosed"}</p><p>${escapeHtml(item.partnerships)} ${escapeHtml(item.awards)} ${escapeHtml(item.previous_achievements)}</p>`).join("") || "<p>Traction not provided.</p>") : ""}
+            ${data.funding_requirements ? publicSection("Funding overview", data.funding_requirements.map(item => `<article class="public-funding"><h3>${escapeHtml(item.funding_stage_label)} · ${escapeHtml(item.currency)} ${escapeHtml(Number(item.funding_amount || 0).toLocaleString("en-IN"))}</h3><p>${escapeHtml(item.funding_type_label)} · ${escapeHtml(item.fundraising_status_label)}</p><p>${escapeHtml((item.funding_purpose || []).join(", "))}</p><p>${escapeHtml(item.funding_description)}</p>${item.allocations ? `<h4>Funding utilization</h4><div class="allocation-chart">${item.allocations.map((allocation,index) => `<span title="${escapeHtml(allocation.category)}: ${escapeHtml(allocation.percentage)}%" style="width:${Math.min(Number(allocation.percentage),100)}%;background:hsl(${(index*67)%360} 65% 55%)"></span>`).join("")}</div>${item.allocations.map(allocation => `<p>${escapeHtml(allocation.category)} — ${escapeHtml(item.currency)} ${escapeHtml(allocation.amount)} (${escapeHtml(allocation.percentage)}%)</p>`).join("")}` : ""}${item.milestones ? `<h4>Milestones</h4>${item.milestones.map(milestone => `<p><strong>${escapeHtml(milestone.title)}</strong> · ${escapeHtml(milestone.expected_completion_date || "")}<br>${escapeHtml(milestone.description)}<br>${escapeHtml(milestone.expected_outcome)}</p>`).join("")}` : ""}</article>`).join("") || "<p>No public funding requirements.</p>") : ""}
+            ${data.funding_requirements?.some(item => item.funding_type === "EQUITY") ? publicSection("Estimated equity dilution", data.funding_requirements.filter(item => item.funding_type === "EQUITY").map(publicDilutionEstimate).join("")) : ""}
+            ${data.documents ? publicSection("Public documents", data.documents.map(item => `<p><a href="${escapeHtml(item.file_url)}">${escapeHtml(item.title)}</a> · ${escapeHtml(item.document_type)}</p>`).join("") || "<p>No public documents.</p>") : ""}
+        `;
+        loadInvestorStartupActions(publicFundingRequirements);
+    } catch (error) {
+        root.innerHTML = errorBox(error.message);
+    }
+}
+
+async function loadInvestorStartupActions(fundingRequirements = publicFundingRequirements) {
+    const target = document.getElementById("investor-startup-actions");
+    const endpoint = `/api/investors/startups/${encodeURIComponent(publicProfileSlug)}/match/`;
+    try {
+        const response = await fetch(endpoint);
+        if (response.status === 401 || response.status === 403) return;
+        const data = await response.json();
+        if (!response.ok) {
+            target.hidden = false;
+            target.textContent = data.detail || "Could not load investor compatibility.";
+            return;
+        }
+
+        const startup = data.startup;
+        const match = data.match;
+        target.hidden = false;
+        target.innerHTML = `
+            <div class="eyebrow">INVESTOR MATCH</div>
+            <h2>${escapeHtml(match.score)}% compatibility</h2>
+            <p>${escapeHtml((match.reasons || []).join(" "))}</p>
+            ${(match.caveats || []).length ? `<p>${escapeHtml(match.caveats.join(" "))}</p>` : ""}
+            <p>${Object.entries(match.criteria || {}).map(([criterion, score]) =>
+                `${escapeHtml(criterion.replaceAll("_", " "))}: ${escapeHtml(score)}%`
+            ).join(" · ")}</p>
+            <div id="startup-shortlist-controls"></div>
+            <div id="startup-interest-requests"></div>
+        `;
+        renderStartupShortlistControls(startup);
+        renderInvestmentInterestForms(fundingRequirements);
+
+        const visitResponse = await fetch("/api/investors/me/recently-viewed/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": document.getElementById("public-profile-csrf").value
+            },
+            body: JSON.stringify({profile_slug: publicProfileSlug})
+        });
+        if (!visitResponse.ok) {
+            const visitError = await visitResponse.json();
+            const message = document.createElement("p");
+            message.textContent = visitError.detail || "Could not record this visit.";
+            target.appendChild(message);
+        }
+    } catch (error) {
+        target.hidden = false;
+        target.textContent = error.message || "Could not load investor compatibility.";
+    }
+}
+
+function renderInvestmentInterestForms(requirements) {
+    const target = document.getElementById("startup-interest-requests");
+    if (!requirements.length) {
+        target.innerHTML = "<p>No published funding opportunities are available for interest requests.</p>";
+        return;
+    }
+
+    target.innerHTML = `
+        <section class="investor-interest-section">
+            <h3>Express interest</h3>
+            <p>Send a non-binding indication of interest to the founder.</p>
+            ${requirements.map((requirement, index) => {
+                const defaultType = requirement.funding_type === "EQUITY"
+                    ? "EQUITY"
+                    : requirement.funding_type === "DEBT" ? "DEBT" : "OTHER";
+                return `
+                    <details class="investor-interest-details">
+                        <summary>
+                            ${escapeHtml(requirement.funding_stage_label || "Funding opportunity")}
+                            · ${escapeHtml(requirement.currency)}
+                            ${escapeHtml(Number(requirement.funding_amount || 0).toLocaleString("en-IN"))} sought
+                        </summary>
+                        <form class="investor-interest-form" data-requirement-id="${requirement.id}">
+                            <div class="form-group">
+                                <label for="interest-amount-${index}">Investment amount you are considering (${escapeHtml(requirement.currency)})</label>
+                                <input id="interest-amount-${index}" name="investment_amount" type="number" min="0.01" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="interest-type-${index}">Investment type</label>
+                                <select id="interest-type-${index}" name="investment_type" required>
+                                    <option value="EQUITY" ${defaultType === "EQUITY" ? "selected" : ""}>Equity</option>
+                                    <option value="DEBT" ${defaultType === "DEBT" ? "selected" : ""}>Debt</option>
+                                    <option value="OTHER" ${defaultType === "OTHER" ? "selected" : ""}>Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="interest-message-${index}">Message to the founder</label>
+                                <textarea id="interest-message-${index}" name="message" rows="3" maxlength="2000" required></textarea>
+                            </div>
+                            <p class="form-result" data-interest-result role="status" aria-live="polite"></p>
+                            <button class="btn btn-primary btn-small" type="submit">Submit interest</button>
+                        </form>
+                    </details>
+                `;
+            }).join("")}
+        </section>
+    `;
+}
+
+function renderStartupShortlistControls(startup) {
+    const controls = document.getElementById("startup-shortlist-controls");
+    controls.innerHTML = startup.is_shortlisted
+        ? `<button id="startup-shortlist-toggle" class="btn btn-secondary btn-small" type="button">Remove from shortlist</button>`
+        : `<button id="startup-shortlist-toggle" class="btn btn-primary btn-small" type="button">Add to shortlist</button>`;
+
+    document.getElementById("startup-shortlist-toggle").addEventListener("click", async () => {
+        const headers = {
+            "Content-Type": "application/json",
+            "X-CSRFToken": document.getElementById("public-profile-csrf").value
+        };
+        try {
+            const response = startup.is_shortlisted
+                ? await fetch(`/api/investors/me/shortlist/${startup.shortlist_id}/`, {
+                    method: "DELETE", headers
+                })
+                : await fetch("/api/investors/me/shortlist/", {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify({profile_slug: publicProfileSlug})
+                });
+            if (!response.ok) {
+                const error = await response.json();
+                controls.textContent = error.detail || "Could not update shortlist.";
+                return;
+            }
+            loadInvestorStartupActions();
+        } catch (error) {
+            controls.textContent = error.message || "Could not update shortlist.";
+        }
+    });
+}
+
+document.getElementById("investor-startup-actions").addEventListener(
+    "submit",
+    async event => {
+        const form = event.target.closest(".investor-interest-form");
+        if (!form) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        const result = form.querySelector("[data-interest-result]");
+        button.disabled = true;
+        result.textContent = "";
+        try {
+            const response = await fetch(
+                `/api/investors/startups/${encodeURIComponent(publicProfileSlug)}/funding-requirements/${form.dataset.requirementId}/interest/`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": document.getElementById("public-profile-csrf").value
+                    },
+                    body: JSON.stringify(Object.fromEntries(new FormData(form)))
+                }
+            );
+            const data = await response.json();
+            if (!response.ok) {
+                const detail = data.detail || Object.entries(data).map(
+                    ([field, messages]) =>
+                        `${field}: ${Array.isArray(messages) ? messages.join(" ") : messages}`
+                ).join(" ");
+                throw new Error(detail || "Could not submit your interest request.");
+            }
+            result.textContent = "Interest submitted. You can track its status on your investor dashboard.";
+            form.querySelectorAll("input, select, textarea").forEach(field => {
+                field.disabled = true;
+            });
+        } catch (error) {
+            result.textContent = error.message || "Could not submit your interest request.";
+            button.disabled = false;
+        }
+    }
+);
+document.addEventListener("DOMContentLoaded", loadPublishedProfile);
+</script>
+{% endblock %}

@@ -8,27 +8,16 @@
 
     <div>
 
-        <div class="eyebrow">
-            STUDENT DASHBOARD
-        </div>
-
-        <h1>
-            Find your next opportunity.
-        </h1>
+        <div class="eyebrow">STUDENT DASHBOARD</div>
+        <h1>Welcome, {{ welcome_name }}!</h1>
 
         <p>
             Browse jobs and startups using the skills you already have.
         </p>
-        {% if student_id %}
-            <a class="btn btn-secondary" href="/students/{{ student_id }}/">
-                View / edit profile
-            </a>
-        {% endif %}
 
     </div>
 
 </section>
-
 
 <!-- =====================================================
      MY APPLICATIONS
@@ -273,12 +262,25 @@ async function loadStudentDashboard() {
                                         )
                                     }"
                                 >
-                                    ${escapeHtml(
-                                        application.status
-                                    )}
+                                    ${escapeHtml(application.status_label || application.status)}
                                 </span>
 
                             </div>
+                            <ol class="application-status-timeline">
+                                ${(application.status_history || []).map(entry => `
+                                    <li>
+                                        <strong>${escapeHtml(entry.label)}</strong>
+                                        <time datetime="${escapeHtml(entry.changed_at)}">
+                                            ${escapeHtml(new Date(entry.changed_at).toLocaleString())}
+                                        </time>
+                                        ${entry.note ? `<span>${escapeHtml(entry.note)}</span>` : ""}
+                                    </li>
+                                `).join("")}
+                            </ol>
+                            ${["PENDING", "VIEWED", "UNDER_REVIEW", "SHORTLISTED"].includes(application.status)
+                                ? `<button class="btn btn-secondary btn-small" type="button"
+                                    data-withdraw-application="${application.id}">Withdraw application</button>`
+                                : ""}
 
                         </div>
 
@@ -344,6 +346,31 @@ async function loadStudentDashboard() {
     }
 
 }
+
+document.getElementById("student-applications").addEventListener("click", async event => {
+    const button = event.target.closest("[data-withdraw-application]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(
+            `/api/activity/applications/${button.dataset.withdrawApplication}/withdraw/`,
+            {
+                method: "POST",
+                headers: {"X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value}
+            }
+        );
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || Object.values(data).flat().join(" "));
+        }
+        await loadStudentDashboard();
+    } catch (error) {
+        document.getElementById("student-applications").innerHTML =
+            errorBox(error.message || "Could not withdraw the application.");
+    } finally {
+        button.disabled = false;
+    }
+});
 
 
 document.addEventListener(

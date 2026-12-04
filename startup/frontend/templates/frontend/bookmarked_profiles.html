@@ -1,0 +1,21 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Bookmarked Profiles — Startly{% endblock %}
+
+{% block content %}
+<section class="bookmarked-page" data-bookmark-profile-type="{{ bookmark_profile_type }}">
+    <header class="activity-page-heading">
+        <div class="eyebrow">YOUR SAVED PROFILES</div>
+        <h1>Bookmarked profiles</h1>
+        <p>Keep the profiles you want to revisit close at hand.</p>
+    </header>
+    <div id="bookmarked-profiles-list" class="card-grid" aria-live="polite">
+        <div class="loading">Loading bookmarked profiles…</div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'frontend/js/bookmarks.js' %}" defer></script>
+{% endblock %}

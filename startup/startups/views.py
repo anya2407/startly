@@ -2,8 +2,11 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from student.models import Student, Skill
+from investors.models import InvestorProfile
 from django.db.models import Q
+from django.db import transaction
 from pathlib import Path
+from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from .models import (
     Startup,
@@ -20,15 +23,32 @@ from .serializers import (
     JobSkillSerializer,
     JobApplicationSerializer,
 )
+from activity.serializers import ApplicationStatusUpdateSerializer
+from activity.services import (
+    mark_application_viewed,
+    record_application_status,
+    record_profile_view,
+    transition_application,
+)
+from .matching import calculate_student_job_match
 
 
 def is_startup_account(user):
     return Startup.objects.filter(owner=user).exists()
 
 
+def is_investor_account(user):
+    return InvestorProfile.objects.filter(user=user).exists()
+
+
 class StartupListCreateView(APIView):
 
     def get(self, request):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse startups."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             return Response(
                 {"detail": "Startup accounts cannot browse other startups."},
@@ -78,6 +98,11 @@ class StartupListCreateView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot create startup profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if Startup.objects.filter(owner=request.user).exists():
             return Response(
                 {"error": "A startup profile already exists for this account"},
@@ -111,6 +136,11 @@ class StartupDetailView(APIView):
             return None
 
     def get(self, request, pk):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse startup profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             return Response(
                 {"detail": "Startup accounts cannot browse startup profiles."},
@@ -125,6 +155,7 @@ class StartupDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        record_profile_view(startup, request.user)
         serializer = StartupSerializer(startup)
 
         return Response(serializer.data)
@@ -184,6 +215,11 @@ class StartupDetailView(APIView):
 class StartupSkillView(APIView):
 
     def get(self, request, startup_id):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse startup profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             return Response(
                 {"detail": "Startup accounts cannot browse startup profiles."},
@@ -285,6 +321,11 @@ class StartupSkillDeleteView(APIView):
 class JobOpeningListCreateView(APIView):
 
     def get(self, request, startup_id):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse job listings."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             if not Startup.objects.filter(
                 id=startup_id,
@@ -295,7 +336,11 @@ class JobOpeningListCreateView(APIView):
                     status=status.HTTP_403_FORBIDDEN
                 )
 
-        jobs = JobOpening.objects.filter(startup_id=startup_id)
+        jobs = JobOpening.objects.filter(
+            startup_id=startup_id
+        ).select_related(
+            "startup"
+        ).prefetch_related("job_skills__skill")
 
         serializer = JobOpeningSerializer(jobs, many=True)
         return Response(serializer.data)
@@ -335,17 +380,20 @@ class JobOpeningDetailView(APIView):
 
     def get_object(self, pk):
         try:
-            return JobOpening.objects.get(pk=pk)
+            return JobOpening.objects.select_related(
+                "startup"
+            ).prefetch_related(
+                "job_skills__skill"
+            ).get(pk=pk)
         except JobOpening.DoesNotExist:
             return None
 
     def get(self, request, pk):
-        if is_startup_account(request.user):
+        if is_investor_account(request.user):
             return Response(
-                {"detail": "Startup accounts cannot browse job listings."},
+                {"detail": "Investor accounts cannot browse job listings."},
                 status=status.HTTP_403_FORBIDDEN
             )
-
         job = self.get_object(pk)
 
         if job is None:
@@ -354,10 +402,19 @@ class JobOpeningDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        if (
+            is_startup_account(request.user)
+            and job.startup.owner_id != request.user.id
+        ):
+            return Response(
+                {"detail": "You can only view your own job listings."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         serializer = JobOpeningSerializer(job)
         return Response(serializer.data)
 
-    def put(self, request, pk):
+    def update(self, request, pk, partial):
 
         job = self.get_object(pk)
 
@@ -373,7 +430,11 @@ class JobOpeningDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        serializer = JobOpeningSerializer(job, data=request.data)
+        serializer = JobOpeningSerializer(
+            job,
+            data=request.data,
+            partial=partial,
+        )
 
         if serializer.is_valid():
             serializer.save()
@@ -383,6 +444,12 @@ class JobOpeningDetailView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
+    def put(self, request, pk):
+        return self.update(request, pk, partial=False)
+
+    def patch(self, request, pk):
+        return self.update(request, pk, partial=True)
 
     def delete(self, request, pk):
 
@@ -410,13 +477,31 @@ class JobOpeningDetailView(APIView):
 class JobSkillView(APIView):
 
     def get(self, request, job_id):
-        if is_startup_account(request.user):
+        if is_investor_account(request.user):
             return Response(
-                {"detail": "Startup accounts cannot browse job listings."},
+                {"detail": "Investor accounts cannot browse job listings."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        try:
+            job = JobOpening.objects.select_related("startup").get(pk=job_id)
+        except JobOpening.DoesNotExist:
+            return Response(
+                {"error": "Job opening not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if (
+            is_startup_account(request.user)
+            and job.startup.owner_id != request.user.id
+        ):
+            return Response(
+                {"detail": "You can only view skills for your own job listings."},
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        job_skills = JobSkill.objects.filter(job_id=job_id)
+        job_skills = JobSkill.objects.filter(
+            job=job
+        ).select_related("skill")
 
         serializer = JobSkillSerializer(job_skills, many=True)
 
@@ -504,13 +589,20 @@ class JobSkillDeleteView(APIView):
 class JobListView(APIView):
 
     def get(self, request):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse job listings."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             return Response(
                 {"detail": "Startup accounts cannot browse job listings."},
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        jobs = JobOpening.objects.all()
+        jobs = JobOpening.objects.select_related(
+            "startup"
+        ).prefetch_related("job_skills__skill").all()
 
         skills = request.query_params.getlist("skill")
         keyword = request.query_params.get("keyword")
@@ -555,6 +647,7 @@ class JobListView(APIView):
 class JobApplicationCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request, job_id):
 
         try:
@@ -630,6 +723,12 @@ class JobApplicationCreateView(APIView):
             finally:
                 student.resume.close()
 
+        record_application_status(
+            application,
+            "PENDING",
+            request.user,
+            note="Application submitted.",
+        )
         serializer = JobApplicationSerializer(
             application
         )
@@ -661,8 +760,31 @@ class StartupApplicationListView(APIView):
             job__startup=startup
         ).select_related(
             "student",
+            "student__user",
             "job"
-        )
+        ).prefetch_related("status_history")
+
+        job_id = request.query_params.get("job_id")
+        if job_id:
+            try:
+                job_id = int(job_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "job_id must be a valid job ID."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not JobOpening.objects.filter(
+                id=job_id,
+                startup=startup,
+            ).exists():
+                return Response(
+                    {"detail": "Job opening not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            applications = applications.filter(job_id=job_id)
+
+        for application in applications.filter(status="PENDING"):
+            mark_application_viewed(application, request.user)
 
         serializer = JobApplicationSerializer(
             applications,
@@ -674,13 +796,14 @@ class StartupApplicationListView(APIView):
 class JobApplicationStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def put(self, request, application_id):
 
         try:
             application = JobApplication.objects.select_related(
                 "job",
                 "job__startup"
-            ).get(id=application_id)
+            ).select_for_update().get(id=application_id)
 
         except JobApplication.DoesNotExist:
             return Response(
@@ -696,32 +819,15 @@ class JobApplicationStatusView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        new_status = request.data.get("status")
-
-        if not new_status:
-            return Response(
-                {"error": "status is required"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        allowed_statuses = ["ACCEPTED", "REJECTED"]
-
-        if new_status not in allowed_statuses:
-            return Response(
-                {"error": "Status must be ACCEPTED or REJECTED"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        if application.status != "PENDING":
-            return Response(
-                {
-                    "error": "Only pending applications can be accepted or rejected"
-                },
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        application.status = new_status
-        application.save()
+        status_serializer = ApplicationStatusUpdateSerializer(data=request.data)
+        status_serializer.is_valid(raise_exception=True)
+        new_status = status_serializer.validated_data["status"]
+        transition_application(
+            application,
+            new_status,
+            request.user,
+            note=status_serializer.validated_data.get("note", ""),
+        )
 
         serializer = JobApplicationSerializer(application)
 
@@ -730,6 +836,11 @@ class JobApplicationStatusView(APIView):
 class IndustryListView(APIView):
 
     def get(self, request):
+        if is_investor_account(request.user):
+            return Response(
+                {"detail": "Investor accounts cannot browse startup profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if is_startup_account(request.user):
             return Response(
                 {"detail": "Startup accounts cannot browse other startups."},
@@ -750,15 +861,36 @@ class IndustryListView(APIView):
 class MyStartupView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
+    def get_startup(self, request):
         try:
-            startup = Startup.objects.get(owner=request.user)
+            return Startup.objects.get(owner=request.user)
         except Startup.DoesNotExist:
+            return None
+
+    def get(self, request):
+        startup = self.get_startup(request)
+        if startup is None:
             return Response(
                 {"detail": "No startup profile found for this account."},
                 status=status.HTTP_404_NOT_FOUND
             )
         serializer = StartupSerializer(startup)
+        return Response(serializer.data)
+
+    def patch(self, request):
+        startup = self.get_startup(request)
+        if startup is None:
+            return Response(
+                {"detail": "No startup profile found for this account."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = StartupSerializer(
+            startup,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(serializer.data)
 
 class MyStartupApplicationsView(APIView):
@@ -775,7 +907,16 @@ class MyStartupApplicationsView(APIView):
 
         applications = JobApplication.objects.filter(
             job__startup=startup
+        ).select_related(
+            "student",
+            "student__user",
+            "job",
+        ).prefetch_related(
+            "status_history",
         ).order_by("-applied_at")
+
+        for application in applications.filter(status="PENDING"):
+            mark_application_viewed(application, request.user)
 
         serializer = JobApplicationSerializer(
             applications,
@@ -783,3 +924,29 @@ class MyStartupApplicationsView(APIView):
         )
 
         return Response(serializer.data)
+
+
+class StudentJobMatchView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, job_id, student_id):
+        if not is_startup_account(request.user):
+            return Response(
+                {"detail": "Only startup accounts can match students to jobs."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        job = get_object_or_404(
+            JobOpening.objects.select_related("startup").prefetch_related(
+                "job_skills__skill"
+            ),
+            pk=job_id,
+            startup__owner=request.user,
+        )
+        student = get_object_or_404(
+            Student.objects.select_related("user").prefetch_related(
+                "student_skills__skill",
+                "projects",
+            ),
+            pk=student_id,
+        )
+        return Response(calculate_student_job_match(job, student))

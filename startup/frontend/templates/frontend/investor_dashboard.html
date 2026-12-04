@@ -1,0 +1,365 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Investor Dashboard — Startly{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">INVESTOR DASHBOARD</div>
+        <h1>Welcome, {{ welcome_name }}!</h1>
+        <p>Explore startups that align with your investment interests.</p>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card discovery-panel">
+        <div class="eyebrow">DISCOVERY</div>
+        <h2>Explore Startups</h2>
+        <p>Browse published fundraising profiles and compare investment fit.</p>
+        <form id="discovery-form">
+            {% csrf_token %}
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="discovery-search">Search startups</label>
+                    <input id="discovery-search" type="search" placeholder="Name, industry, product or keyword">
+                </div>
+                <div class="form-group">
+                    <label for="discovery-sort">Sort by</label>
+                    <select id="discovery-sort">
+                        <option value="relevant">Most relevant</option>
+                        <option value="recently_published">Recently published</option>
+                        <option value="recently_updated">Recently updated</option>
+                        <option value="funding_high">Highest funding requirement</option>
+                        <option value="funding_low">Lowest funding requirement</option>
+                        <option value="completeness">Profile completeness</option>
+                    </select>
+                </div>
+            </div>
+            <details class="filter-panel">
+                <summary>Advanced filters</summary>
+                <div class="filter-grid discovery-filter-grid">
+                    <div class="form-group">
+                        <label for="discovery-industry">Industries</label>
+                        <select id="discovery-industry" multiple size="5">
+                            <option>AI</option><option>Healthcare</option><option>FinTech</option>
+                            <option>EdTech</option><option>AgriTech</option><option>E-commerce</option>
+                            <option>SaaS</option><option>CleanTech</option><option>Biotechnology</option>
+                            <option>Manufacturing</option><option>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="discovery-stage">Funding stages</label>
+                        <select id="discovery-stage" multiple size="5">
+                            <option value="IDEA">Idea</option><option value="MVP">MVP</option>
+                            <option value="PRE_SEED">Pre-seed</option><option value="SEED">Seed</option>
+                            <option value="SERIES_A">Series A</option><option value="SERIES_B">Series B</option>
+                            <option value="SERIES_C">Series C and beyond</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="discovery-product-stage">Product stage</label>
+                        <select id="discovery-product-stage">
+                            <option value="">Any stage</option><option value="IDEA">Idea</option>
+                            <option value="PROTOTYPE">Prototype</option><option value="MVP">MVP</option>
+                            <option value="LAUNCHED">Launched</option><option value="ESTABLISHED">Established</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="discovery-funding-min">Minimum amount sought</label>
+                        <input id="discovery-funding-min" type="number" min="0" step="0.01">
+                        <label for="discovery-funding-max">Maximum amount sought</label>
+                        <input id="discovery-funding-max" type="number" min="0" step="0.01">
+                        <label for="discovery-currency">Currency</label>
+                        <input id="discovery-currency" maxlength="3" placeholder="USD">
+                    </div>
+                    <div class="form-group">
+                        <label for="discovery-country">Country</label><input id="discovery-country">
+                        <label for="discovery-state">State / region</label><input id="discovery-state">
+                        <label for="discovery-city">City</label><input id="discovery-city">
+                    </div>
+                    <div class="form-group">
+                        <label for="discovery-funding-status">Fundraising status</label>
+                        <select id="discovery-funding-status">
+                            <option value="">Any status</option>
+                            <option value="ACTIVE">Currently fundraising</option>
+                            <option value="PLANNING">Planning</option>
+                            <option value="PAUSED">Paused</option>
+                            <option value="COMPLETED">Completed</option>
+                        </select>
+                        <label class="checkbox-row"><input id="discovery-previously-funded" type="checkbox"> Previously funded</label>
+                        <label class="checkbox-row"><input id="discovery-revenue" type="checkbox"> Revenue-generating</label>
+                        <label class="checkbox-row"><input id="discovery-paying-customers" type="checkbox"> Paying customers</label>
+                        <label class="checkbox-row"><input id="discovery-complete-team" type="checkbox"> Complete founding team</label>
+                        <label class="checkbox-row"><input id="discovery-pitch-deck" type="checkbox"> Public pitch deck</label>
+                    </div>
+                </div>
+            </details>
+            <button class="btn btn-primary" type="submit">Apply filters</button>
+        </form>
+
+        <nav class="discovery-modes" aria-label="Startup lists">
+            <button class="btn btn-primary" type="button" data-discovery-mode="all">All startups</button>
+            <button class="btn btn-secondary" type="button" data-discovery-mode="recent">Recently published</button>
+            <button class="btn btn-secondary" type="button" data-discovery-mode="visited">Recently viewed</button>
+            <button class="btn btn-secondary" type="button" data-discovery-mode="shortlist">Shortlist</button>
+        </nav>
+        <div id="discovery-error" aria-live="polite"></div>
+        <div id="discovery-results" class="card-grid"></div>
+        <div id="discovery-pagination" class="meta-row"></div>
+    </div>
+</section>
+
+<section id="investment-interest-requests" class="section compact">
+    <div class="card discovery-panel">
+        <div class="eyebrow">YOUR ACTIVITY</div>
+        <h2>Investment interest requests</h2>
+        <p>Review responses from founders and follow each request’s status history.</p>
+        <div id="investment-interest-request-list" class="card-grid">
+            <div class="loading">Loading your requests…</div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const investorCsrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+let discoveryMode = "all";
+
+async function investorApi(path, options = {}) {
+    options.headers = options.headers || {};
+    options.headers["X-CSRFToken"] = investorCsrf;
+    if (options.body && !(options.body instanceof FormData)) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(path, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) {
+        const detail = data?.detail || Object.entries(data || {}).map(
+            ([key, value]) => `${key}: ${Array.isArray(value) ? value.join(" ") : value}`
+        ).join(" ");
+        throw new Error(detail || "The request could not be completed.");
+    }
+    return data;
+}
+
+function discoveryQuery(page = 1) {
+    const query = new URLSearchParams({
+        page,
+        sort: document.getElementById("discovery-sort").value
+    });
+    const add = (name, value) => { if (value) query.append(name, value); };
+    add("search", document.getElementById("discovery-search").value.trim());
+    add("product_stage", document.getElementById("discovery-product-stage").value);
+    add("funding_min", document.getElementById("discovery-funding-min").value);
+    add("funding_max", document.getElementById("discovery-funding-max").value);
+    add("currency", document.getElementById("discovery-currency").value.trim());
+    add("country", document.getElementById("discovery-country").value.trim());
+    add("state", document.getElementById("discovery-state").value.trim());
+    add("city", document.getElementById("discovery-city").value.trim());
+    add("fundraising_status", document.getElementById("discovery-funding-status").value);
+    ["industry", "stage"].forEach(name => {
+        Array.from(document.getElementById(`discovery-${name}`).selectedOptions)
+            .forEach(option => query.append(name, option.value));
+    });
+    [
+        ["previously_funded", "discovery-previously-funded"],
+        ["revenue_generating", "discovery-revenue"],
+        ["has_paying_customers", "discovery-paying-customers"],
+        ["complete_team", "discovery-complete-team"],
+        ["public_pitch_deck", "discovery-pitch-deck"]
+    ].forEach(([name, id]) => {
+        if (document.getElementById(id).checked) query.set(name, "true");
+    });
+    return query;
+}
+
+function renderDiscoveryCards(items) {
+    const target = document.getElementById("discovery-results");
+    target.innerHTML = items.length ? items.map(item => {
+        const startup = item.startup || item;
+        const funding = startup.funding;
+        const startupStages = {
+            IDEA: "Idea",
+            MVP: "MVP",
+            EARLY: "Early",
+            GROWTH: "Growth"
+        };
+        const stage = startupStages[startup.stage] || startup.stage || "Not specified";
+        return `<article class="card result-card investor-startup-card">
+            <a class="investor-startup-card-link" href="${escapeHtml(startup.public_profile_url)}"
+                aria-label="Open startup profile for ${escapeHtml(startup.name)}"></a>
+            <div class="investor-startup-card-content">
+                <div class="card-topline">
+                    <span class="eyebrow">${escapeHtml(startup.industry || "STARTUP")}</span>
+                    <span class="investor-startup-stage-badge investor-startup-stage-${escapeHtml((startup.stage || "other").toLowerCase())}">${escapeHtml(stage)}</span>
+                </div>
+                ${startup.logo ? `<img src="${escapeHtml(startup.logo)}" alt="" class="startup-card-logo">` : ""}
+                <h3>${escapeHtml(startup.name)}</h3>
+                <p><strong>Location:</strong> ${escapeHtml(startup.location || "Location not specified")}</p>
+                <p><strong>About:</strong> ${escapeHtml(startup.startup_description || "No startup overview provided.")}</p>
+                <div class="meta-row">
+                    <span>${funding ? `${escapeHtml(funding.stage_label || "")} · ${escapeHtml(funding.currency)} ${escapeHtml(funding.amount)} sought · ${escapeHtml(funding.status_label)}` : "Funding details not public"}</span>
+                </div>
+            </div>
+            <div class="card-topline investor-startup-card-actions">
+                ${startup.is_shortlisted
+                    ? `<button class="btn btn-secondary btn-small" type="button" data-action="remove-shortlist" data-id="${startup.shortlist_id}">Remove from shortlist</button>`
+                    : `<button class="btn btn-secondary btn-small" type="button" data-action="add-shortlist" data-slug="${escapeHtml(startup.profile_slug)}">Add to shortlist</button>`}
+            </div>
+        </article>`;
+    }).join("") : emptyBox("No startups match these filters.");
+}
+
+function renderInterestHistory(history) {
+    return history.length
+        ? `<ol class="interest-status-history">${history.map(entry => `
+            <li>
+                <strong>${escapeHtml(entry.status_label)}</strong>
+                <time datetime="${escapeHtml(entry.changed_at)}">${escapeHtml(new Date(entry.changed_at).toLocaleString())}</time>
+                ${entry.note ? `<p>${escapeHtml(entry.note)}</p>` : ""}
+            </li>
+        `).join("")}</ol>`
+        : "<p>No status updates yet.</p>";
+}
+
+function renderInvestorInterestRequests(requests) {
+    const target = document.getElementById("investment-interest-request-list");
+    target.innerHTML = requests.length ? requests.map(request => `
+        <article class="card result-card interest-request-card">
+            <div class="card-topline">
+                <span class="eyebrow">${escapeHtml(request.funding_stage_label || "Funding opportunity")}</span>
+                <span class="interest-status">${escapeHtml(request.status_label)}</span>
+            </div>
+            <h3>${escapeHtml(request.startup_name)}</h3>
+            <p>${escapeHtml(request.investment_amount)} ${escapeHtml(request.currency)} · ${escapeHtml(request.investment_type_label)}</p>
+            <p>${escapeHtml(request.message)}</p>
+            <h4>Status history</h4>
+            ${renderInterestHistory(request.status_history || [])}
+            ${request.status === "MORE_INFO_REQUESTED" ? `
+                <form class="investor-interest-reply-form" data-request-id="${request.id}">
+                    <div class="form-group">
+                        <label for="interest-reply-${request.id}">Information for the founder</label>
+                        <textarea id="interest-reply-${request.id}" name="message" rows="3" maxlength="2000" required></textarea>
+                    </div>
+                    <p class="form-result" data-reply-result role="status" aria-live="polite"></p>
+                    <button class="btn btn-primary btn-small" type="submit">Send response</button>
+                </form>
+            ` : ""}
+        </article>
+    `).join("") : emptyBox("You have not expressed interest in a funding opportunity yet.");
+}
+
+async function loadMyInvestmentInterestRequests() {
+    const target = document.getElementById("investment-interest-request-list");
+    try {
+        const requests = await investorApi("/api/investors/me/interest-requests/");
+        renderInvestorInterestRequests(requests);
+    } catch (exception) {
+        target.innerHTML = errorBox(exception.message || "Could not load your investment requests.");
+    }
+}
+
+async function loadDiscovery(page = 1) {
+    const error = document.getElementById("discovery-error");
+    error.textContent = "";
+    document.getElementById("discovery-results").innerHTML = "<p>Loading startups…</p>";
+    try {
+        let response;
+        if (discoveryMode === "visited" || discoveryMode === "shortlist") {
+            const endpoint = discoveryMode === "visited"
+                ? "/api/investors/me/recently-viewed/"
+                : "/api/investors/me/shortlist/";
+            response = await investorApi(`${endpoint}?page=${page}`);
+            renderDiscoveryCards((response.results || []).map(item => item.startup));
+        } else {
+            const endpoint = "/api/investors/discover/";
+            const query = discoveryQuery(page);
+            if (discoveryMode === "recent") query.set("sort", "recently_published");
+            response = await investorApi(`${endpoint}?${query}`);
+            renderDiscoveryCards(response.results || []);
+        }
+        document.getElementById("discovery-pagination").innerHTML =
+            `<span>${response.count} startup${response.count === 1 ? "" : "s"}</span>` +
+            `${response.previous ? `<button class="btn btn-secondary" data-page="${page - 1}">Previous</button>` : ""}` +
+            `${response.next ? `<button class="btn btn-secondary" data-page="${page + 1}">Next</button>` : ""}`;
+    } catch (exception) {
+        document.getElementById("discovery-results").innerHTML = "";
+        error.className = "alert alert-error";
+        error.textContent = exception.message || "Could not load startup discovery.";
+    }
+}
+
+document.getElementById("discovery-form").addEventListener("submit", event => {
+    event.preventDefault();
+    loadDiscovery();
+});
+document.getElementById("discovery-sort").addEventListener("change", () => loadDiscovery());
+document.querySelectorAll("[data-discovery-mode]").forEach(button => {
+    button.addEventListener("click", () => {
+        discoveryMode = button.dataset.discoveryMode;
+        loadDiscovery();
+    });
+});
+document.getElementById("discovery-pagination").addEventListener("click", event => {
+    const page = event.target.dataset.page;
+    if (page) loadDiscovery(Number(page));
+});
+document.getElementById("discovery-results").addEventListener("click", async event => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    try {
+        const id = button.dataset.id;
+        if (button.dataset.action === "add-shortlist") {
+            await investorApi("/api/investors/me/shortlist/", {
+                method: "POST",
+                body: {profile_slug: button.dataset.slug}
+            });
+        } else if (button.dataset.action === "remove-shortlist") {
+            await investorApi(`/api/investors/me/shortlist/${id}/`, {method: "DELETE"});
+        }
+        await loadDiscovery();
+    } catch (exception) {
+        const error = document.getElementById("discovery-error");
+        error.className = "alert alert-error";
+        error.textContent = exception.message || "Could not update shortlist.";
+    }
+});
+document.getElementById("investment-interest-request-list").addEventListener(
+    "submit",
+    async event => {
+        const form = event.target.closest(".investor-interest-reply-form");
+        if (!form) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        const result = form.querySelector("[data-reply-result]");
+        button.disabled = true;
+        result.textContent = "";
+        try {
+            await investorApi(
+                `/api/investors/me/interest-requests/${form.dataset.requestId}/`,
+                {
+                    method: "PATCH",
+                    body: {message: new FormData(form).get("message")}
+                }
+            );
+            await loadMyInvestmentInterestRequests();
+        } catch (exception) {
+            result.textContent = exception.message || "Could not send your response.";
+            button.disabled = false;
+        }
+    }
+);
+document.getElementById("discovery-search").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        loadDiscovery();
+    }
+});
+document.addEventListener("DOMContentLoaded", () => {
+    loadDiscovery();
+    loadMyInvestmentInterestRequests();
+});
+</script>
+{% endblock %}

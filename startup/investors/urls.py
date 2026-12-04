@@ -1,0 +1,89 @@
+from django.urls import path
+
+from . import discovery_views, views
+from . import interest_views
+
+urlpatterns = [
+    path("discover/", discovery_views.StartupDiscoveryView.as_view(), name="startup-discovery"),
+    path(
+        "recommendations/",
+        discovery_views.StartupRecommendationsView.as_view(),
+        name="startup-recommendations",
+    ),
+    path(
+        "startups/<slug:profile_slug>/match/",
+        discovery_views.StartupMatchView.as_view(),
+        name="startup-match",
+    ),
+    path(
+        "me/shortlist/",
+        discovery_views.InvestorShortlistView.as_view(),
+        name="investor-shortlist",
+    ),
+    path(
+        "me/shortlist/<int:item_id>/",
+        discovery_views.InvestorShortlistDetailView.as_view(),
+        name="investor-shortlist-detail",
+    ),
+    path(
+        "startups/<slug:profile_slug>/funding-requirements/<int:requirement_id>/interest/",
+        interest_views.InvestmentInterestSubmissionView.as_view(),
+        name="investment-interest-submit",
+    ),
+    path(
+        "me/interest-requests/",
+        interest_views.MyInvestmentInterestRequestsView.as_view(),
+        name="my-investment-interest-requests",
+    ),
+    path(
+        "me/interest-requests/<int:request_id>/",
+        interest_views.MyInvestmentInterestRequestDetailView.as_view(),
+        name="my-investment-interest-request-detail",
+    ),
+    path(
+        "startup-requests/",
+        interest_views.StartupInvestmentInterestRequestsView.as_view(),
+        name="startup-investment-interest-requests",
+    ),
+    path(
+        "startup-requests/<int:request_id>/",
+        interest_views.StartupInvestmentInterestRequestDetailView.as_view(),
+        name="startup-investment-interest-request-detail",
+    ),
+    path(
+        "me/recently-viewed/",
+        discovery_views.InvestorStartupVisitsView.as_view(),
+        name="investor-startup-visits",
+    ),
+    path(
+        "profiles/<uuid:public_id>/",
+        views.PublicInvestorProfileView.as_view(),
+        name="public-investor-profile",
+    ),
+    path("me/profile/", views.InvestorProfileView.as_view(), name="investor-profile"),
+    path(
+        "me/preferences/",
+        views.InvestorPreferencesView.as_view(),
+        name="investor-preferences",
+    ),
+    path(
+        "me/capacity/",
+        views.InvestorCapacityView.as_view(),
+        name="investor-capacity",
+    ),
+    path(
+        "me/portfolio/",
+        views.InvestorPortfolioView.as_view(),
+        name="investor-portfolio",
+    ),
+    path(
+        "me/portfolio/<int:entry_id>/",
+        views.InvestorPortfolioDetailView.as_view(),
+        name="investor-portfolio-detail",
+    ),
+    path(
+        "me/approach/",
+        views.InvestorApproachView.as_view(),
+        name="investor-approach",
+    ),
+]

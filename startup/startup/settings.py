@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,7 +26,15 @@ SECRET_KEY = "django-insecure-27bx7!co36@3_sb9)!c16*)73e4btt4$#1n-rw!kpqdnh=0wk+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "tanned-yeast-turmoil.ngrok-free.dev",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://tanned-yeast-turmoil.ngrok-free.dev",
+]
 
 
 # Application definition
@@ -40,7 +49,10 @@ INSTALLED_APPS = [
     "rest_framework",
     "frontend",
     "student",
-    "startups"
+    "startups",
+    "fundraising",
+    "investors",
+    "activity",
 ]
 
 MIDDLEWARE = [
@@ -126,6 +138,15 @@ MEDIA_ROOT = BASE_DIR / "media"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    "notifications@startly.local",
+)
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [

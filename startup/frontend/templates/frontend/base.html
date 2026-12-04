@@ -18,7 +18,7 @@
 
     <link
         rel="stylesheet"
-        href="{% static 'frontend/css/style.css' %}"
+        href="{% static 'frontend/css/style.css' %}?v=6"
     >
 
 </head>
@@ -30,57 +30,77 @@
         {% if request.user.is_authenticated %}
 
             <nav class="navbar">
-
-                <a
-                    class="brand"
-                    href="/"
-                >
-                    Startly<span>.</span>
-                </a>
-
-                <div class="nav-links">
-
-                    {% if request.user.student %}
-
-                        <a href="/startups/">
-                            Startups
-                        </a>
-
-                        <a href="/jobs/">
-                            Jobs
-                        </a>
-
-                        <a href="/students/{{ request.user.student.id }}/">
-                            Profile
-                        </a>
-
-                        <a href="/student/">
-                            Dashboard
-                        </a>
-
-                    {% elif request.user.startup %}
-
-                        <a href="/students/">
-                            Students
-                        </a>
-
-                        <a href="/startup-dashboard/#job-opening-form">
-                            Post a job
-                        </a>
-
-                        <a href="/startup-dashboard/">
-                            Dashboard
-                        </a>
-
-                    {% endif %}
-
-                    <a href="/logout/">
-                        Log out
-                    </a>
-
+                <div class="navbar-brand-group">
+                    <button
+                        id="sidebar-toggle"
+                        class="sidebar-toggle"
+                        type="button"
+                        aria-label="Open navigation menu"
+                        aria-controls="app-sidebar"
+                        aria-expanded="false"
+                    >
+                        <span></span><span></span><span></span>
+                    </button>
+                    <a class="brand" href="/">Startly<span>.</span></a>
                 </div>
-
+                <div class="nav-links">
+                    {% if request.user.student %}
+                        <a href="/student/">Dashboard</a>
+                    {% elif request.user.startup %}
+                        <a href="/startup-dashboard/">Dashboard</a>
+                    {% elif request.user.investor_profile %}
+                        <a href="/investor-dashboard/">Dashboard</a>
+                    {% endif %}
+                    {% if request.user.student or request.user.startup or request.user.investor_profile %}
+                        <a
+                            class="topbar-profile{% if request.path == '/profile/' %} is-active{% endif %}"
+                            href="/profile/"
+                            {% if request.path == "/profile/" %}aria-current="page"{% endif %}
+                        >Profile</a>
+                    {% endif %}
+                    <a class="topbar-notifications" href="/notifications/">
+                        Notifications <span data-unread-badge hidden></span>
+                    </a>
+                    <a href="/logout/">Log out</a>
+                </div>
             </nav>
+
+            <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+            <aside id="app-sidebar" class="app-sidebar" aria-hidden="true">
+                <div class="sidebar-heading">
+                    <span class="eyebrow">YOUR WORKSPACE</span>
+                    <button id="sidebar-close" type="button" class="sidebar-close" aria-label="Close navigation menu">×</button>
+                </div>
+                <nav class="sidebar-links" aria-label="Main navigation">
+                    {% if request.user.student %}
+                        <a href="/student/">Dashboard</a>
+                        <a href="/analytics/">Analytics</a>
+                        <a href="/notifications/">Notifications</a>
+                        <a href="/jobs/">Find jobs</a>
+                        <a href="/startups/">Explore startups</a>
+                        <a href="/bookmarked-profiles/">Bookmarked profiles</a>
+                    {% elif request.user.startup %}
+                        <a href="/startup-dashboard/">Dashboard</a>
+                        <a href="/analytics/">Analytics</a>
+                        <a href="/notifications/">Notifications</a>
+                        <a href="/students/">Find students</a>
+                        <a href="/bookmarked-profiles/">Bookmarked profiles</a>
+                        <a
+                            href="/startup/investor-requests/"
+                            {% if request.path == "/startup/investor-requests/" %}class="is-active" aria-current="page"{% endif %}
+                        >Investor requests</a>
+                        <a href="/startup-dashboard/#job-opening-form">Post a job</a>
+                        <a href="/fundraising-profile/">Fundraising profile</a>
+                        <a href="/funding-requirements/">Funding needs</a>
+                        <a href="/fundraising-publishing/">Publishing settings</a>
+                    {% elif request.user.investor_profile %}
+                        <a href="/investor-dashboard/">Dashboard</a>
+                        <a href="/analytics/">Analytics</a>
+                        <a href="/notifications/">Notifications</a>
+                    {% endif %}
+                </nav>
+                <a class="sidebar-logout" href="/logout/">Log out</a>
+            </aside>
 
         {% endif %}
 
@@ -106,7 +126,7 @@
                 </span>
 
                 <span>
-                    Students × Startups
+                    Students × Startups × Investors
                 </span>
 
             </footer>
@@ -116,8 +136,10 @@
     {% endif %}
 
 
-    <script src="{% static 'frontend/js/app.js' %}"></script>
-
+    <script src="{% static 'frontend/js/app.js' %}?v=3"></script>
+    {% if request.user.is_authenticated %}
+        <div hidden>{% csrf_token %}</div>
+    {% endif %}
     {% block scripts %}
     {% endblock %}
 

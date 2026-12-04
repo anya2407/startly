@@ -20,6 +20,7 @@
 {% block scripts %}
 <script>
 const startupId = {{ startup_id }};
+const canBookmarkStartup = {{ can_bookmark_startup|yesno:"true,false" }};
 
 async function loadStartupDetail() {
     const detail = document.getElementById("startup-detail");
@@ -40,9 +41,19 @@ async function loadStartupDetail() {
             <div class="eyebrow">${escapeHtml(startup.industry || "STARTUP")}</div>
             <h1>${escapeHtml(startup.name)}</h1>
             <p class="detail-copy">${escapeHtml(startup.description)}</p>
+            ${canBookmarkStartup ? `
+                <div class="startup-profile-actions">
+                    <button id="startup-bookmark-button" class="btn btn-secondary" type="button" aria-pressed="false">
+                        Bookmark
+                    </button>
+                    <p id="startup-bookmark-message" class="profile-action-message" role="status" aria-live="polite"></p>
+                </div>
+            ` : ""}
             <div class="meta-row">
                 ${startup.location ? `<span>📍 ${escapeHtml(startup.location)}</span>` : ""}
-                ${startup.website ? `<a href="${escapeHtml(startup.website)}" target="_blank" rel="noopener">Website ↗</a>` : ""}
+                ${startup.website ? `<a href="${escapeHtml(startup.website)}" target="_blank" rel="noopener"
+                    data-engagement-type="WEBSITE_CLICK" data-profile-type="startup"
+                    data-profile-id="${startup.id}">Website ↗</a>` : ""}
                 <span class="status ${startup.is_hiring ? "status-open" : "status-muted"}">
                     ${startup.is_hiring ? "Hiring" : "Not hiring"}
                 </span>
@@ -51,6 +62,9 @@ async function loadStartupDetail() {
                 ${skills.map(s => `<span class="tag">${escapeHtml(s.skill.name)}</span>`).join("")}
             </div>
         `;
+        if (canBookmarkStartup) {
+            initializeStartupBookmark(startup.id);
+        }
 
         jobsBox.innerHTML = jobs.length
             ? jobs.map(jobCard).join("")
@@ -58,6 +72,45 @@ async function loadStartupDetail() {
     } catch (error) {
         detail.innerHTML = errorBox("Could not load this startup.");
     }
+}
+
+async function initializeStartupBookmark(profileId) {
+    const button = document.getElementById("startup-bookmark-button");
+    const message = document.getElementById("startup-bookmark-message");
+    if (!button) return;
+    const endpoint = `/api/activity/bookmarks/startup/${profileId}/`;
+    const setButton = bookmarked => {
+        button.textContent = bookmarked ? "Remove bookmark" : "Bookmark";
+        button.setAttribute("aria-pressed", String(bookmarked));
+    };
+    try {
+        const response = await fetch(endpoint);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load bookmark state.");
+        setButton(data.bookmarked);
+    } catch (error) {
+        message.textContent = error.message || "Could not load bookmark state.";
+    }
+    button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+            const bookmarked = button.getAttribute("aria-pressed") === "true";
+            const response = await fetch(endpoint, {
+                method: bookmarked ? "DELETE" : "POST",
+                headers: {"X-CSRFToken": csrfToken()}
+            });
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.detail || "Could not update bookmark.");
+            }
+            setButton(!bookmarked);
+            message.textContent = !bookmarked ? "Startup bookmarked." : "Bookmark removed.";
+        } catch (error) {
+            message.textContent = error.message || "Could not update bookmark.";
+        } finally {
+            button.disabled = false;
+        }
+    });
 }
 
 document.addEventListener("DOMContentLoaded", loadStartupDetail);

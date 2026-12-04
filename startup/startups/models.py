@@ -1,6 +1,16 @@
 from django.db import models
+from django.core.exceptions import ValidationError
 from student.models import Student, Skill
 from django.contrib.auth.models import User
+import os
+
+
+def validate_startup_profile_picture(file):
+    extension = os.path.splitext(file.name)[1].lower()
+    if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise ValidationError("Upload a JPG, PNG, or WebP profile picture.")
+    if file.size > 5 * 1024 * 1024:
+        raise ValidationError("Profile pictures cannot exceed 5 MB.")
 
 
 class Startup(models.Model):
@@ -13,6 +23,12 @@ class Startup(models.Model):
     website = models.URLField(blank=True)
     location = models.CharField(max_length=200, blank=True)
     industry = models.CharField(max_length=100, blank=True)
+    profile_picture = models.ImageField(
+        upload_to="startups/profile-pictures/",
+        blank=True,
+        null=True,
+        validators=[validate_startup_profile_picture],
+    )
     is_hiring = models.BooleanField(default=False)
     applications_open = models.BooleanField(default=False)
     application_deadline = models.DateTimeField(
@@ -55,6 +71,8 @@ class JobOpening(models.Model):
     description = models.TextField()
     location = models.CharField(max_length=200, blank=True)
     employment_type = models.CharField(max_length=50)
+    duration = models.CharField(max_length=100, blank=True)
+    requirements = models.TextField(blank=True)
     is_open = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -118,7 +136,10 @@ class StartupApplication(models.Model):
 
 class JobApplication(models.Model):
     STATUS_CHOICES = [
-        ("PENDING", "Pending"),
+        ("PENDING", "Submitted"),
+        ("VIEWED", "Viewed"),
+        ("UNDER_REVIEW", "Under review"),
+        ("SHORTLISTED", "Shortlisted"),
         ("ACCEPTED", "Accepted"),
         ("REJECTED", "Rejected"),
         ("WITHDRAWN", "Withdrawn"),

@@ -1,0 +1,309 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Fundraising Profile — Startly{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">FUNDRAISING PROFILE</div>
+        <h1>Present your startup.</h1>
+        <p>Build an investor-ready profile and save drafts at any point.</p>
+        <a class="btn btn-secondary" href="/funding-requirements/">Manage Funding Requirements →</a>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card fundraising-progress">
+        <div>
+            <strong>Profile completion</strong>
+            <span id="completion-label">0%</span>
+        </div>
+        <div class="progress-track"><div id="completion-bar"></div></div>
+        <div id="section-status" class="section-status"></div>
+    </div>
+</section>
+
+<section class="section compact">
+    <div id="fundraising-form" class="card">
+        {% csrf_token %}
+        <h2 id="basic-info">1. Basic Information</h2>
+        <div class="form-grid">
+            <div class="form-group"><label>Tagline</label><input name="tagline" maxlength="255"></div>
+            <div class="form-group"><label>Startup stage</label><select name="stage"><option value="">Not set</option><option value="IDEA">Idea</option><option value="MVP">MVP</option><option value="EARLY">Early Stage</option><option value="GROWTH">Growth</option></select></div>
+            <div class="form-group"><label>City</label><input name="city"></div>
+            <div class="form-group"><label>Country</label><input name="country"></div>
+            <div class="form-group form-group-wide"><label>Business models (one per line)</label><textarea name="business_models" rows="3" placeholder="B2B&#10;Subscription"></textarea></div>
+            <div class="form-group"><label>Founding year</label><input name="founding_year" type="number" min="1800" max="2100"></div>
+            <div class="form-group"><label>Logo</label><input name="logo" type="file" accept=".jpg,.jpeg,.png,.webp"></div>
+            <div class="form-group form-group-wide"><label>About your startup</label><textarea name="description" rows="3"></textarea></div>
+        </div>
+
+        <h2 id="problem-solution">2. Problem and Solution</h2>
+        <div class="form-grid">
+            <div class="form-group form-group-wide"><label>Problem statement</label><textarea name="problem_statement" rows="3"></textarea></div>
+            <div class="form-group form-group-wide"><label>Proposed solution</label><textarea name="proposed_solution" rows="3"></textarea></div>
+            <div class="form-group"><label>Target audience</label><textarea name="target_audience" rows="2"></textarea></div>
+            <div class="form-group"><label>What makes your solution different?</label><textarea name="usp" rows="2"></textarea></div>
+        </div>
+
+        <h2 id="product-showcase">3. Product Showcase</h2>
+        <div id="product-list" class="related-list"></div>
+        <button type="button" class="btn btn-secondary" id="add-product">+ Add product</button>
+
+        <h2 id="founding-team">4. Founding Team</h2>
+        <div id="team-list" class="related-list"></div>
+        <button type="button" class="btn btn-secondary" id="add-team">+ Add team member</button>
+
+        <h2>5. Traction and Achievements</h2>
+        <form id="achievement-form" class="form-grid">
+            <div class="form-group"><label>Customers/users</label><input name="customers_users" type="number" min="0"></div>
+            <div class="form-group"><label>Revenue (optional)</label><input name="revenue" type="number" min="0" step="0.01"></div>
+            <div class="form-group"><label>Monthly growth (%)</label><input name="monthly_growth_rate" type="number" min="0" step="0.01"></div>
+        </form>
+
+        <h2>6. Supporting Documents</h2>
+        <form id="document-form" class="form-grid">
+            <div class="form-group"><label>Document title</label><input name="title" required></div>
+            <div class="form-group"><label>Document type</label><select name="document_type" required><option value="PITCH_DECK">Pitch deck</option><option value="BUSINESS_PLAN">Business plan</option><option value="FINANCIAL_PROJECTIONS">Financial projections</option><option value="MARKET_RESEARCH">Market research</option><option value="CERTIFICATE">Certificate</option><option value="OTHER">Other</option></select></div>
+            <div class="form-group"><label>Visibility</label><select name="visibility"><option value="PRIVATE">Private</option><option value="RESTRICTED">Restricted</option><option value="PUBLIC">Public</option></select></div>
+            <div class="form-group"><label>File</label><input name="file" type="file" required></div>
+        </form>
+        <div id="document-list" class="related-list"></div>
+
+        <div id="fundraising-result" aria-live="polite"></div>
+        <div class="hero-actions">
+            <button type="button" id="save-draft" class="btn btn-secondary">Save draft</button>
+            <button type="button" id="publish-profile" class="btn btn-primary">Publish profile</button>
+            <button type="button" id="unpublish-profile" class="btn btn-secondary" hidden>Unpublish profile</button>
+            <button type="button" id="preview-profile" class="btn btn-secondary">Preview profile</button>
+        </div>
+    </div>
+</section>
+
+<section id="profile-preview" class="section compact" hidden>
+    <article class="card profile-preview">
+        <div id="preview-content"></div>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const csrf = document.querySelector("#fundraising-form [name=csrfmiddlewaretoken]").value;
+let profile = null;
+
+async function api(url, options = {}) {
+    const response = await fetch(url, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) throw new Error(data.error || Object.values(data).flat().join(" ") || "Request failed");
+    return data;
+}
+
+function setField(name, value) {
+    const field = document.querySelector(`#fundraising-form [name="${name}"]`);
+    if (field && field.type !== "file") {
+        field.value = Array.isArray(value) ? value.join("\n") : (value ?? "");
+    }
+}
+
+async function loadProfile() {
+    try {
+        profile = await api("/api/fundraising/me/");
+        ["tagline","city","country","business_models","founding_year","stage","description","problem_statement","proposed_solution","target_audience","usp"].forEach(name => setField(name, profile[name]));
+        renderRelated("team-list", profile.team_members, "team");
+        renderRelated("product-list", profile.products, "product");
+        renderDocuments(profile.documents);
+        if (profile.achievements.length) setAchievement(profile.achievements[0]);
+        document.getElementById("publish-profile").hidden = profile.status === "PUBLISHED";
+        document.getElementById("unpublish-profile").hidden = profile.status !== "PUBLISHED";
+        updateCompletion();
+    } catch (error) {
+        if (!error.message.includes("not found")) document.getElementById("fundraising-result").innerHTML = errorBox(error.message);
+    }
+}
+
+function renderRelated(containerId, items, type) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = items.map(item => type === "team"
+        ? `<article class="mini-card"><strong>${escapeHtml(item.full_name)}</strong><p>${escapeHtml(item.designation)}</p><button type="button" class="text-link" data-delete="${type}" data-id="${item.id}">Delete</button></article>`
+        : `<article class="mini-card"><strong>${escapeHtml(item.product_name)}</strong><p>${escapeHtml(item.development_stage || "")}</p><button type="button" class="text-link" data-delete="${type}" data-id="${item.id}">Delete</button></article>`
+    ).join("");
+}
+
+function renderDocuments(items) {
+    document.getElementById("document-list").innerHTML = items.map(item =>
+        `<article class="mini-card"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.visibility)}</p>${item.file_url ? `<a class="text-link" href="${escapeHtml(item.file_url)}">Open</a> ` : ""}<button type="button" class="text-link" data-delete="document" data-id="${item.id}">Delete</button></article>`
+    ).join("");
+}
+
+async function saveProfile() {
+    const payload = {};
+    document.querySelectorAll("#fundraising-form [name]").forEach(field => {
+        if (!field.name || field.name === "logo" || field.name === "csrfmiddlewaretoken") return;
+        payload[field.name] = field.name === "founding_year" && field.value === ""
+            ? null
+            : field.value;
+    });
+    payload.business_models = document.querySelector(
+        '#fundraising-form [name="business_models"]'
+    ).value.split("\n").map(value => value.trim()).filter(Boolean);
+    const result = document.getElementById("fundraising-result");
+    result.innerHTML = "";
+    try {
+        const exists = !!profile;
+        const logo = document.querySelector('#fundraising-form [name="logo"]').files[0];
+        let options;
+        if (logo) {
+            const formData = new FormData();
+            Object.entries(payload).forEach(([key,value]) => formData.append(
+                key, Array.isArray(value) ? JSON.stringify(value) : value
+            ));
+            formData.append("logo", logo);
+            options = {method: exists ? "PATCH" : "POST", headers: {"X-CSRFToken":csrf}, body:formData};
+        } else {
+            options = {method: exists ? "PATCH" : "POST", headers: {"Content-Type":"application/json","X-CSRFToken":csrf}, body:JSON.stringify(payload)};
+        }
+        profile = await api("/api/fundraising/me/", options);
+        result.innerHTML = '<div class="alert alert-success">Fundraising profile saved.</div>';
+        await loadProfile();
+        updateCompletion();
+        return true;
+    } catch (error) {
+        result.innerHTML = errorBox(error.message);
+        return false;
+    }
+}
+
+function setAchievement(data) {
+    const form = document.getElementById("achievement-form");
+    Object.entries(data).forEach(([key,value]) => {
+        if (form.elements[key]) form.elements[key].value = value ?? "";
+    });
+    form.dataset.id = data.id;
+}
+
+async function saveAchievement() {
+    if (!profile && !(await saveProfile())) return;
+    const form = document.getElementById("achievement-form");
+    const payload = {};
+    new FormData(form).forEach((value,key) => { if (value !== "") payload[key] = value; });
+    if (!Object.keys(payload).length) return;
+    const id = form.dataset.id;
+    profile.achievements = [await api(id ? `/api/fundraising/achievements/${id}/` : "/api/fundraising/achievements/", {
+        method:id ? "PATCH" : "POST", headers:{"Content-Type":"application/json","X-CSRFToken":csrf}, body:JSON.stringify(payload)
+    })];
+    form.dataset.id = profile.achievements[0].id;
+}
+
+async function saveAndSetProfileStatus(endpoint, successMessage) {
+    const result = document.getElementById("fundraising-result");
+    try {
+        if (!(await saveProfile())) return;
+        await saveAchievement();
+        await api(endpoint, {method:"POST",headers:{"X-CSRFToken":csrf}});
+        await loadProfile();
+        result.innerHTML = `<div class="alert alert-success">${escapeHtml(successMessage)}</div>`;
+    } catch (error) {
+        result.innerHTML = errorBox(error.message);
+    }
+}
+
+document.getElementById("publish-profile").addEventListener("click", () =>
+    saveAndSetProfileStatus("/api/fundraising/me/publish/", "Profile published.")
+);
+document.getElementById("unpublish-profile").addEventListener("click", () =>
+    saveAndSetProfileStatus("/api/fundraising/me/unpublish/", "Profile unpublished.")
+);
+document.getElementById("save-draft").addEventListener("click", () =>
+    saveAndSetProfileStatus("/api/fundraising/me/draft/", "Draft saved.")
+);
+
+async function addTeam() {
+    const fullName = prompt("Full name:");
+    if (!fullName) return;
+    const designation = prompt("Designation / role:");
+    if (!designation) return;
+    const publicConsent = window.confirm(
+        "Has this team member agreed to have their information shown on the public profile?"
+    );
+    if (!profile && !(await saveProfile())) return;
+    await api("/api/fundraising/team/", {method:"POST",headers:{ "Content-Type":"application/json","X-CSRFToken":csrf },body:JSON.stringify({full_name:fullName,designation,skills:"",previous_experience:"",linkedin_url:"",public_consent:publicConsent})});
+    await loadProfile();
+}
+async function addProduct() {
+    const name = prompt("Product name:");
+    if (!name) return;
+    if (!profile && !(await saveProfile())) return;
+    await api("/api/fundraising/products/", {method:"POST",headers:{ "Content-Type":"application/json","X-CSRFToken":csrf },body:JSON.stringify({product_name:name,description:"",development_stage:"",technologies_used:"",product_url:"",demo_video_url:""})});
+    await loadProfile();
+}
+document.getElementById("add-team").addEventListener("click", addTeam);
+document.getElementById("add-product").addEventListener("click", addProduct);
+
+document.getElementById("document-form").addEventListener("change", () => {});
+document.getElementById("document-form").addEventListener("submit", event => event.preventDefault());
+
+async function uploadDocument() {
+    if (!profile && !(await saveProfile())) return;
+    const form = document.getElementById("document-form");
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const data = new FormData(form);
+    await api("/api/fundraising/documents/", {method:"POST",headers:{ "X-CSRFToken":csrf },body:data});
+    form.reset();
+    await loadProfile();
+}
+
+document.getElementById("document-form").addEventListener("keydown", event => {
+    if (event.key === "Enter") event.preventDefault();
+});
+
+document.addEventListener("click", async event => {
+    if (event.target.dataset.delete) {
+        const type = event.target.dataset.delete;
+        const path = type === "team" ? "team" : type === "product" ? "products" : "documents";
+        await api(`/api/fundraising/${path}/${event.target.dataset.id}/`, {method:"DELETE",headers:{ "X-CSRFToken":csrf }});
+        await loadProfile();
+    }
+});
+
+function updateCompletion() {
+    const fields = ["tagline","stage","city","country","founding_year","description","problem_statement","proposed_solution","target_audience","usp"];
+    const filled = fields.filter(name => document.querySelector(`#fundraising-form [name="${name}"]`)?.value).length;
+    const extras = (profile?.team_members?.length ? 1 : 0) + (profile?.products?.length ? 1 : 0) + (profile?.achievements?.length ? 1 : 0) + (profile?.documents?.length ? 1 : 0);
+    const percentage = Math.min(100, Math.round(((filled + extras) / (fields.length + 4)) * 100));
+    document.getElementById("completion-label").textContent = `${percentage}%`;
+    document.getElementById("completion-bar").style.width = `${percentage}%`;
+    const sections = [
+        ["Basic", filled >= 4], ["Problem", ["problem_statement","proposed_solution"].every(n => document.querySelector(`#fundraising-form [name="${n}"]`)?.value)],
+        ["Product", !!profile?.products?.length], ["Team", !!profile?.team_members?.length],
+        ["Traction", !!profile?.achievements?.length], ["Documents", !!profile?.documents?.length]
+    ];
+    document.getElementById("section-status").innerHTML = sections.map(([name,done]) => `<span class="${done ? "status-open" : "status-muted"}">${done ? "✓" : "○"} ${name}</span>`).join("");
+}
+
+document.getElementById("document-form").insertAdjacentHTML("beforeend", '<button type="button" id="upload-document" class="btn btn-secondary">Upload document</button>');
+document.getElementById("upload-document").addEventListener("click", uploadDocument);
+
+document.getElementById("preview-profile").addEventListener("click", async () => {
+    await loadProfile();
+    const preview = document.getElementById("profile-preview");
+    preview.hidden = false;
+    const publicDocs = (profile?.documents || []).filter(d => d.visibility === "PUBLIC");
+    document.getElementById("preview-content").innerHTML = `
+        <div class="eyebrow">${escapeHtml(profile?.startup_industry || "STARTUP")}</div>
+        <h2>${escapeHtml(profile?.startup_name || "")}</h2>
+        <p>${escapeHtml(profile?.tagline || "")}</p>
+        <h3>About</h3><p>${escapeHtml(profile?.description || "")}</p>
+        <p>Business models: ${escapeHtml((profile?.business_models || []).join(", "))}</p>
+        <h3>Problem and Solution</h3><p><strong>Problem:</strong> ${escapeHtml(profile?.problem_statement || "")}</p><p><strong>Solution:</strong> ${escapeHtml(profile?.proposed_solution || "")}</p>
+        <h3>Products</h3>${(profile?.products || []).map(p => `<p><strong>${escapeHtml(p.product_name)}</strong> — ${escapeHtml(p.description)}</p>`).join("") || "<p>No products added.</p>"}
+        <h3>Team</h3>${(profile?.team_members || []).map(t => `<p><strong>${escapeHtml(t.full_name)}</strong> — ${escapeHtml(t.designation)}</p>`).join("") || "<p>No team members added.</p>"}
+        <h3>Public Documents</h3>${publicDocs.map(d => d.file_url ? `<p><a href="${escapeHtml(d.file_url)}">${escapeHtml(d.title)}</a></p>` : "").join("") || "<p>No public documents.</p>"}
+    `;
+    preview.scrollIntoView({behavior:"smooth"});
+});
+
+document.querySelectorAll("#fundraising-form input, #fundraising-form textarea, #fundraising-form select").forEach(field => field.addEventListener("input", updateCompletion));
+document.addEventListener("DOMContentLoaded", loadProfile);
+</script>
+{% endblock %}

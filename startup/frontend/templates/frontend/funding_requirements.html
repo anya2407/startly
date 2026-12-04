@@ -1,0 +1,484 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Funding Requirements — Startly{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">FUNDING REQUIREMENTS</div>
+        <h1>Plan your next round.</h1>
+        <p>Set your funding target, show how you will use it, and track the milestones it supports.</p>
+        <div class="hero-actions">
+            <a class="btn btn-secondary" href="/fundraising-profile/">← Startup Profile</a>
+        </div>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card">
+        <div class="form-group">
+            <label for="requirement-select">Funding requirement history</label>
+            <select id="requirement-select"><option value="">Create a funding requirement</option></select>
+        </div>
+        <div class="fundraising-progress">
+            <div><strong>Requirement completion</strong><span id="requirement-progress-label">0%</span></div>
+            <div class="progress-track"><div id="requirement-progress-bar"></div></div>
+            <div id="requirement-progress-status" class="section-status"></div>
+        </div>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card">
+        <div id="funding-result" aria-live="polite"></div>
+        <h2 id="funding-overview">Funding overview</h2>
+        <div id="requirement-form" class="form-grid">
+            <div class="form-group"><label for="funding_stage">Funding stage</label><select id="funding_stage"><option value="">Select stage</option><option value="PRE_SEED">Pre-seed</option><option value="SEED">Seed</option><option value="SERIES_A">Series A</option><option value="SERIES_B">Series B</option><option value="SERIES_C">Series C</option><option value="OTHER">Other</option></select></div>
+            <div class="form-group"><label for="funding_amount">Total amount sought (INR)</label><input id="funding_amount" type="number" min="0.01" step="0.01" placeholder="2500000"></div>
+            <div class="form-group"><label for="currency">Currency</label><input id="currency" maxlength="3" value="INR"></div>
+            <div class="form-group"><label for="funding_type">Funding type</label><select id="funding_type"><option value="">Select type</option><option value="EQUITY">Equity funding</option><option value="DEBT">Debt funding</option><option value="GRANT">Grant</option><option value="CONVERTIBLE">Convertible funding</option><option value="OTHER">Other</option></select></div>
+            <div class="form-group"><label for="fundraising_status">Fundraising status</label><select id="fundraising_status"><option value="">Select status</option><option value="PLANNING">Planning to raise</option><option value="ACTIVE">Actively raising</option><option value="PAUSED">Temporarily paused</option><option value="COMPLETED">Funding completed</option></select></div>
+            <div class="form-group"><label for="previous_funding_received">Previous funding (optional)</label><input id="previous_funding_received" type="number" min="0" step="0.01"></div>
+            <div class="form-group"><label for="current_valuation">Current valuation (optional)</label><input id="current_valuation" type="number" min="0" step="0.01"></div>
+        </div>
+
+        <h2 id="funding-purpose">Funding purpose</h2>
+        <fieldset class="purpose-options">
+            <legend>Select one or more objectives</legend>
+            <label><input type="checkbox" name="funding_purpose" value="PRODUCT"> Product development</label>
+            <label><input type="checkbox" name="funding_purpose" value="R_AND_D"> Research and development</label>
+            <label><input type="checkbox" name="funding_purpose" value="MARKETING"> Marketing and customer acquisition</label>
+            <label><input type="checkbox" name="funding_purpose" value="HIRING"> Hiring and team expansion</label>
+            <label><input type="checkbox" name="funding_purpose" value="INFRASTRUCTURE"> Infrastructure and technology</label>
+            <label><input type="checkbox" name="funding_purpose" value="EXPANSION"> Business expansion</label>
+            <label><input type="checkbox" name="funding_purpose" value="OPERATIONS"> Operations</label>
+            <label><input type="checkbox" name="funding_purpose" value="OTHER"> Other</label>
+        </fieldset>
+        <div class="form-grid">
+            <div class="form-group form-group-wide"><label for="funding_description">Why is this funding required?</label><textarea id="funding_description" rows="3"></textarea></div>
+            <div class="form-group form-group-wide"><label for="expected_impact">Expected impact (optional)</label><textarea id="expected_impact" rows="2"></textarea></div>
+        </div>
+
+        <details class="funding-advanced">
+            <summary>Optional planning details: allocations and milestones</summary>
+            <div class="funding-subsection">
+            <h2>Funding allocation</h2>
+            <p>Allocate amounts across activities. Percentages and totals are calculated automatically.</p>
+            <div id="allocation-summary" class="allocation-summary"></div>
+            <div id="allocation-chart" class="allocation-chart" aria-label="Funding allocation breakdown"></div>
+            <div id="allocation-list" class="allocation-list"></div>
+            <div class="form-grid add-row">
+                <div class="form-group"><label for="new-allocation-category">Category</label><select id="new-allocation-category"><option value="PRODUCT">Product development</option><option value="R_AND_D">Research and development</option><option value="MARKETING">Marketing</option><option value="HIRING">Hiring</option><option value="INFRASTRUCTURE">Infrastructure and technology</option><option value="EXPANSION">Business expansion</option><option value="OPERATIONS">Operations</option><option value="OTHER">Other</option></select></div>
+                <div class="form-group"><label for="new-allocation-custom">Custom category (for Other)</label><input id="new-allocation-custom"></div>
+                <div class="form-group"><label for="new-allocation-amount">Amount</label><input id="new-allocation-amount" type="number" min="0.01" step="0.01"></div>
+                <div class="form-group"><label for="new-allocation-description">Description (optional)</label><input id="new-allocation-description"></div>
+            </div>
+            <button type="button" class="btn btn-secondary" id="add-allocation">Add allocation</button>
+        </div>
+
+        <div class="funding-subsection">
+            <h2>Expected milestones</h2>
+            <div id="milestone-list" class="milestone-list"></div>
+            <div class="form-grid add-row">
+                <div class="form-group"><label for="new-milestone-title">Milestone title</label><input id="new-milestone-title"></div>
+                <div class="form-group"><label for="new-milestone-date">Expected completion</label><input id="new-milestone-date" type="date"></div>
+                <div class="form-group form-group-wide"><label for="new-milestone-description">Description</label><textarea id="new-milestone-description" rows="2"></textarea></div>
+                <div class="form-group form-group-wide"><label for="new-milestone-outcome">Expected outcome</label><textarea id="new-milestone-outcome" rows="2"></textarea></div>
+            </div>
+            <button type="button" class="btn btn-secondary" id="add-milestone">Add milestone</button>
+            </div>
+        </details>
+        <div class="hero-actions">
+            <button type="button" class="btn btn-secondary" id="save-requirement-draft">Save draft</button>
+            <button type="button" class="btn btn-primary" id="publish-requirement">Publish requirement</button>
+            <button type="button" class="btn btn-secondary" id="preview-requirement">Preview</button>
+            <button type="button" class="btn btn-danger" id="delete-requirement">Delete requirement</button>
+        </div>
+    </div>
+</section>
+
+<section id="funding-preview" class="section compact" hidden>
+    <article class="card profile-preview"><div id="funding-preview-content"></div></article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const fundingCsrf = document.querySelector("[name=csrfmiddlewaretoken]")?.value ||
+    document.cookie.split("; ").find(item => item.startsWith("csrftoken="))?.split("=")[1];
+const requirementFields = [
+    "funding_stage", "funding_amount", "currency", "funding_type",
+    "fundraising_status", "previous_funding_received", "current_valuation",
+    "funding_description", "expected_impact"
+];
+const allocationCategories = {
+    PRODUCT: "Product development", R_AND_D: "Research and development",
+    MARKETING: "Marketing", HIRING: "Hiring",
+    INFRASTRUCTURE: "Infrastructure and technology", EXPANSION: "Business expansion",
+    OPERATIONS: "Operations", OTHER: "Other"
+};
+let requirements = [];
+let currentRequirement = null;
+let allocations = [];
+let milestones = [];
+
+async function fundingApi(url, options = {}) {
+    const response = await fetch(url, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) {
+        const detail = data && (data.error || data.detail ||
+            Object.values(data).flat().join(" "));
+        throw new Error(detail || "Request failed. Please try again.");
+    }
+    return data;
+}
+
+function fundingError(message) {
+    document.getElementById("funding-result").innerHTML = errorBox(message);
+}
+
+function showFundingSuccess(message) {
+    document.getElementById("funding-result").innerHTML =
+        `<div class="alert alert-success">${escapeHtml(message)}</div>`;
+}
+
+function requirementUrl(id = currentRequirement?.id) {
+    return `/api/fundraising/requirements/${id}/`;
+}
+
+function updateRequirementPublishLabel() {
+    const button = document.getElementById("publish-requirement");
+    button.textContent = currentRequirement && !currentRequirement.is_draft
+        ? "Unpublish requirement"
+        : "Publish requirement";
+}
+
+async function loadRequirements(selectId = "") {
+    requirements = await fundingApi("/api/fundraising/requirements/");
+    const select = document.getElementById("requirement-select");
+    select.innerHTML = '<option value="">Create a funding requirement</option>' +
+        requirements.map(item => `<option value="${item.id}">${escapeHtml(item.funding_stage_label || "Draft")} · ${escapeHtml(item.funding_amount ? `${item.currency} ${Number(item.funding_amount).toLocaleString("en-IN")}` : "Amount not set")} · ${item.is_draft ? "Draft" : "Published"}</option>`).join("");
+    if (selectId) select.value = String(selectId);
+    if (select.value) await loadRequirement(select.value);
+    else resetRequirement();
+}
+
+function resetRequirement() {
+    currentRequirement = null;
+    allocations = [];
+    milestones = [];
+    requirementFields.forEach(name => { document.getElementById(name).value = name === "currency" ? "INR" : ""; });
+    document.querySelectorAll('[name="funding_purpose"]').forEach(item => { item.checked = false; });
+    updateRequirementPublishLabel();
+    document.getElementById("delete-requirement").hidden = true;
+    renderAllocations();
+    renderMilestones();
+    updateRequirementProgress();
+}
+
+async function loadRequirement(id) {
+    currentRequirement = await fundingApi(requirementUrl(id));
+    allocations = currentRequirement.allocations || [];
+    milestones = currentRequirement.milestones || [];
+    requirementFields.forEach(name => {
+        document.getElementById(name).value = currentRequirement[name] ?? (name === "currency" ? "INR" : "");
+    });
+    const purposes = currentRequirement.funding_purpose || [];
+    document.querySelectorAll('[name="funding_purpose"]').forEach(item => { item.checked = purposes.includes(item.value); });
+    updateRequirementPublishLabel();
+    document.getElementById("delete-requirement").hidden = false;
+    renderAllocations();
+    renderMilestones();
+    updateRequirementProgress();
+    renderFundingPreview();
+}
+
+function getRequirementPayload(isDraft) {
+    const payload = {};
+    requirementFields.forEach(name => {
+        const input = document.getElementById(name);
+        if (input.value !== "") payload[name] = input.value;
+        else if (["funding_amount", "previous_funding_received", "current_valuation"].includes(name)) payload[name] = null;
+        else if (["funding_stage", "funding_type", "fundraising_status"].includes(name)) payload[name] = "";
+    });
+    payload.funding_purpose = Array.from(document.querySelectorAll('[name="funding_purpose"]:checked')).map(item => item.value);
+    payload.is_draft = isDraft;
+    return payload;
+}
+
+async function saveRequirement(isDraft, successMessage) {
+    const payload = getRequirementPayload(isDraft);
+    const url = currentRequirement ? requirementUrl() : "/api/fundraising/requirements/";
+    const options = {
+        method: currentRequirement ? "PATCH" : "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": fundingCsrf},
+        body: JSON.stringify(payload)
+    };
+    try {
+        currentRequirement = await fundingApi(url, options);
+        await loadRequirements(currentRequirement.id);
+        showFundingSuccess(successMessage);
+        return true;
+    } catch (error) {
+        fundingError(error.message);
+        return false;
+    }
+}
+
+function money(value) {
+    const currency = document.getElementById("currency").value || currentRequirement?.currency || "INR";
+    return `${currency} ${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}`;
+}
+
+function renderAllocations() {
+    document.getElementById("allocation-list").innerHTML = allocations.map(item => {
+        return `<div class="allocation-row" data-id="${item.id}">
+            <select class="allocation-category">${Object.entries(allocationCategories).map(([key,label]) => `<option value="${key}" ${item.category === key ? "selected" : ""}>${label}</option>`).join("")}</select>
+            <input class="allocation-custom" aria-label="Custom category" placeholder="Custom category" value="${escapeHtml(item.custom_category || "")}">
+            <input class="allocation-amount" aria-label="Amount" type="number" min="0.01" step="0.01" value="${escapeHtml(item.amount)}">
+            <span class="allocation-percent">0.00%</span>
+            <button type="button" class="btn btn-secondary allocation-save">Save</button>
+            <button type="button" class="btn btn-danger allocation-delete">Delete</button>
+        </div>`;
+    }).join("");
+    updateAllocationCalculations();
+    updateRequirementProgress();
+}
+
+function updateAllocationCalculations() {
+    const requested = Number(document.getElementById("funding_amount").value || 0);
+    const rows = Array.from(document.querySelectorAll(".allocation-row"));
+    const entries = rows.map(row => ({
+        row,
+        category: row.querySelector(".allocation-category").value,
+        custom: row.querySelector(".allocation-custom").value,
+        amount: Number(row.querySelector(".allocation-amount").value || 0)
+    }));
+    const total = entries.reduce((sum, item) => sum + item.amount, 0);
+    const remaining = Math.max(0, requested - total);
+    document.getElementById("allocation-summary").innerHTML =
+        `<strong>Allocated: ${escapeHtml(money(total))}</strong><span>Remaining: ${escapeHtml(money(remaining))}</span><span>${requested ? `${(total * 100 / requested).toFixed(2)}% allocated` : "Set a funding amount to calculate percentages"}</span>`;
+    entries.forEach(item => {
+        const percent = requested ? item.amount * 100 / requested : 0;
+        item.row.querySelector(".allocation-percent").textContent = `${percent.toFixed(2)}%`;
+    });
+    document.getElementById("allocation-chart").innerHTML = entries.map((item, index) => {
+        const percent = requested ? item.amount * 100 / requested : 0;
+        const label = allocationCategories[item.category] || item.custom;
+        return `<span title="${escapeHtml(label)}: ${percent.toFixed(2)}%" style="width:${Math.min(percent, 100)}%;background:hsl(${(index * 67) % 360} 65% 55%)"></span>`;
+    }).join("");
+}
+
+async function ensureRequirement() {
+    if (currentRequirement) return true;
+    return saveRequirement(true, "Draft created. You can now add allocations and milestones.");
+}
+
+document.getElementById("add-allocation").addEventListener("click", async () => {
+    const amount = Number(document.getElementById("new-allocation-amount").value);
+    const category = document.getElementById("new-allocation-category").value;
+    if (!amount || amount <= 0) { fundingError("Allocation amount must be positive."); return; }
+    if (category === "OTHER" && !document.getElementById("new-allocation-custom").value.trim()) {
+        fundingError("Enter a custom category for Other."); return;
+    }
+    if (!await ensureRequirement()) return;
+    try {
+        const item = await fundingApi(`${requirementUrl()}/allocations/`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": fundingCsrf},
+            body: JSON.stringify({
+                category,
+                custom_category: document.getElementById("new-allocation-custom").value,
+                amount,
+                description: document.getElementById("new-allocation-description").value
+            })
+        });
+        allocations.push(item);
+        document.getElementById("new-allocation-amount").value = "";
+        document.getElementById("new-allocation-custom").value = "";
+        document.getElementById("new-allocation-description").value = "";
+        renderAllocations();
+        showFundingSuccess("Allocation added.");
+    } catch (error) { fundingError(error.message); }
+});
+
+document.getElementById("allocation-list").addEventListener("click", async event => {
+    const row = event.target.closest(".allocation-row");
+    if (!row) return;
+    const id = row.dataset.id;
+    try {
+        if (event.target.classList.contains("allocation-delete")) {
+            await fundingApi(`${requirementUrl()}/allocations/${id}/`, {
+                method: "DELETE", headers: {"X-CSRFToken": fundingCsrf}
+            });
+            allocations = allocations.filter(item => String(item.id) !== id);
+        } else if (event.target.classList.contains("allocation-save")) {
+            const payload = {
+                category: row.querySelector(".allocation-category").value,
+                custom_category: row.querySelector(".allocation-custom").value,
+                amount: row.querySelector(".allocation-amount").value
+            };
+            const updated = await fundingApi(`${requirementUrl()}/allocations/${id}/`, {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": fundingCsrf},
+                body: JSON.stringify(payload)
+            });
+            allocations = allocations.map(item => item.id === updated.id ? updated : item);
+        } else return;
+        renderAllocations();
+        showFundingSuccess("Allocation updated.");
+    } catch (error) { fundingError(error.message); }
+});
+
+function renderMilestones() {
+    document.getElementById("milestone-list").innerHTML = milestones.map(item =>
+        `<article class="milestone-card" data-id="${item.id}">
+            <div class="timeline-dot"></div>
+            <div class="form-grid">
+                <div class="form-group"><label>Title</label><input class="milestone-title" value="${escapeHtml(item.title)}"></div>
+                <div class="form-group"><label>Expected completion</label><input class="milestone-date" type="date" value="${escapeHtml(item.expected_completion_date || "")}"></div>
+                <div class="form-group"><label>Description</label><textarea class="milestone-description" rows="2">${escapeHtml(item.description || "")}</textarea></div>
+                <div class="form-group"><label>Expected outcome</label><textarea class="milestone-outcome" rows="2">${escapeHtml(item.expected_outcome || "")}</textarea></div>
+            </div>
+            <button type="button" class="btn btn-secondary milestone-save">Save changes</button>
+            <button type="button" class="btn btn-danger milestone-delete">Delete</button>
+        </article>`
+    ).join("");
+    updateRequirementProgress();
+}
+
+document.getElementById("add-milestone").addEventListener("click", async () => {
+    const title = document.getElementById("new-milestone-title").value.trim();
+    if (!title) { fundingError("Enter a milestone title."); return; }
+    if (!await ensureRequirement()) return;
+    try {
+        const item = await fundingApi(`${requirementUrl()}/milestones/`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": fundingCsrf},
+            body: JSON.stringify({
+                title,
+                expected_completion_date: document.getElementById("new-milestone-date").value || null,
+                description: document.getElementById("new-milestone-description").value,
+                expected_outcome: document.getElementById("new-milestone-outcome").value
+            })
+        });
+        milestones.push(item);
+        renderMilestones();
+        ["new-milestone-title","new-milestone-date","new-milestone-description","new-milestone-outcome"].forEach(id => document.getElementById(id).value = "");
+        showFundingSuccess("Milestone added.");
+    } catch (error) { fundingError(error.message); }
+});
+
+document.getElementById("milestone-list").addEventListener("click", async event => {
+    const card = event.target.closest(".milestone-card");
+    if (!card) return;
+    const id = card.dataset.id;
+    try {
+        if (event.target.classList.contains("milestone-delete")) {
+            await fundingApi(`${requirementUrl()}/milestones/${id}/`, {
+                method: "DELETE", headers: {"X-CSRFToken": fundingCsrf}
+            });
+            milestones = milestones.filter(item => String(item.id) !== id);
+        } else if (event.target.classList.contains("milestone-save")) {
+            const payload = {
+                title: card.querySelector(".milestone-title").value,
+                expected_completion_date: card.querySelector(".milestone-date").value || null,
+                description: card.querySelector(".milestone-description").value,
+                expected_outcome: card.querySelector(".milestone-outcome").value
+            };
+            const updated = await fundingApi(`${requirementUrl()}/milestones/${id}/`, {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": fundingCsrf},
+                body: JSON.stringify(payload)
+            });
+            milestones = milestones.map(item => String(item.id) === id ? updated : item);
+        } else return;
+        renderMilestones();
+        showFundingSuccess("Milestone updated.");
+    } catch (error) { fundingError(error.message); }
+});
+
+document.getElementById("save-requirement-draft").addEventListener("click", async () => {
+    await saveRequirement(true, "Funding requirement draft saved.");
+});
+document.getElementById("publish-requirement").addEventListener("click", async () => {
+    if (currentRequirement && !currentRequirement.is_draft) {
+        await saveRequirement(true, "Funding requirement unpublished.");
+        return;
+    }
+    const amount = Number(document.getElementById("funding_amount").value);
+    if (!document.getElementById("funding_stage").value ||
+        !document.getElementById("funding_type").value ||
+        !document.getElementById("fundraising_status").value ||
+        amount <= 0) {
+        fundingError("Select a funding stage, type, status, and enter a positive funding amount.");
+        return;
+    }
+    await saveRequirement(false, "Funding requirement published.");
+});
+document.getElementById("delete-requirement").addEventListener("click", async () => {
+    if (!currentRequirement || !window.confirm("Delete this funding requirement and its allocations and milestones?")) return;
+    try {
+        await fundingApi(requirementUrl(), {method: "DELETE", headers: {"X-CSRFToken": fundingCsrf}});
+        await loadRequirements();
+        showFundingSuccess("Funding requirement deleted.");
+    } catch (error) { fundingError(error.message); }
+});
+document.getElementById("requirement-select").addEventListener("change", async event => {
+    try {
+        if (event.target.value) await loadRequirement(event.target.value);
+        else resetRequirement();
+    } catch (error) { fundingError(error.message); }
+});
+document.getElementById("funding_amount").addEventListener("input", renderAllocations);
+document.getElementById("allocation-list").addEventListener("input", updateAllocationCalculations);
+document.getElementById("allocation-list").addEventListener("change", updateAllocationCalculations);
+
+function updateRequirementProgress() {
+    const overviewDone = ["funding_stage","funding_amount","funding_type","fundraising_status"].every(name => document.getElementById(name).value);
+    const purposeDone = document.querySelectorAll('[name="funding_purpose"]:checked').length > 0;
+    const sections = [["Overview", overviewDone], ["Purpose", purposeDone]];
+    const completed = sections.filter(([, done]) => done).length;
+    const percent = Math.round(completed / sections.length * 100);
+    document.getElementById("requirement-progress-label").textContent = `${percent}%`;
+    document.getElementById("requirement-progress-bar").style.width = `${percent}%`;
+    document.getElementById("requirement-progress-status").innerHTML = sections.map(([title, done]) =>
+        `<span class="${done ? "status-open" : "status-muted"}">${done ? "✓" : "○"} ${title}</span>`
+    ).join("");
+    renderFundingPreview();
+}
+
+function renderFundingPreview() {
+    const container = document.getElementById("funding-preview-content");
+    if (!container || !currentRequirement) return;
+    container.innerHTML = `
+        <div class="eyebrow">FUNDING REQUIREMENT · ${escapeHtml(currentRequirement.funding_stage_label || "Draft")}</div>
+        <h2>${escapeHtml(money(currentRequirement.funding_amount))}</h2>
+        <p>${escapeHtml(currentRequirement.funding_type_label || "Funding type not set")} · ${escapeHtml(currentRequirement.fundraising_status_label || "Status not set")}</p>
+        <h3>Purpose</h3><p>${escapeHtml((currentRequirement.funding_purpose || []).map(key => allocationCategories[key] || key).join(", ") || "Not specified")}</p>
+        <p>${escapeHtml(currentRequirement.funding_description || "")}</p>
+        <h3>Allocation</h3>${allocations.map(item => `<p>${escapeHtml(allocationCategories[item.category] || item.custom_category)} — ${escapeHtml(money(item.amount))} (${Number(currentRequirement.funding_amount) ? (Number(item.amount) * 100 / Number(currentRequirement.funding_amount)).toFixed(2) : "0.00"}%)</p>`).join("") || "<p>No allocations added.</p>"}
+        <h3>Milestones</h3>${milestones.map(item => `<p><strong>${escapeHtml(item.title)}</strong> ${item.expected_completion_date ? `· ${escapeHtml(item.expected_completion_date)}` : ""}<br>${escapeHtml(item.expected_outcome || item.description || "")}</p>`).join("") || "<p>No milestones added.</p>"}
+        <h3>Expected impact</h3><p>${escapeHtml(currentRequirement.expected_impact || "Not specified")}</p>`;
+}
+
+document.getElementById("preview-requirement").addEventListener("click", async () => {
+    if (!currentRequirement && !(await saveRequirement(true, "Draft saved."))) return;
+    try {
+        await loadRequirement(currentRequirement.id);
+        const preview = document.getElementById("funding-preview");
+        preview.hidden = false;
+        preview.scrollIntoView({behavior: "smooth"});
+    } catch (error) { fundingError(error.message); }
+});
+
+document.querySelectorAll("#requirement-form input, #requirement-form select, #requirement-form textarea, [name='funding_purpose']").forEach(field =>
+    field.addEventListener("input", updateRequirementProgress)
+);
+
+document.addEventListener("DOMContentLoaded", async () => {
+    try { await loadRequirements(); }
+    catch (error) { fundingError(error.message); }
+});
+</script>
+{% endblock %}

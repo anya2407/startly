@@ -1,0 +1,27 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Profile Engagement — Startly{% endblock %}
+
+{% block content %}
+<section class="analytics-page" data-activity-page="profile-engagement">
+    <header class="activity-page-header">
+        <div class="eyebrow">PROFILE INSIGHTS</div>
+        <h1>Profile engagement</h1>
+        <p>See how people discover and interact with your profile.</p>
+    </header>
+    <div id="engagement-error" aria-live="polite"></div>
+    <div id="engagement-metrics" class="analytics-metrics">
+        <div class="loading">Loading your profile insights…</div>
+    </div>
+    <article class="chart-panel">
+        <h2>Profile views over the last 14 days</h2>
+        <div id="engagement-views-chart" class="bar-chart"></div>
+        <p class="engagement-summary">Unique viewers count distinct signed-in accounts. Your own visits are excluded.</p>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'frontend/js/activity_ui.js' %}" defer></script>
+{% endblock %}

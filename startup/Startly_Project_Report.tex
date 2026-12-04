@@ -1,0 +1,264 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\begin{document}
+
+\title{Startly: An Integrated Platform for Students, Startups, and Investors}
+
+\author{
+\IEEEauthorblockN{Anya Arora}
+\IEEEauthorblockA{
+\textit{Department of DSAI}\\
+\textit{Thapar University}\\
+Patiala, India
+}
+\and
+\IEEEauthorblockN{Khushi Popli}
+\IEEEauthorblockA{
+\textit{Department of DSAI}\\
+\textit{Thapar University}\\
+Patiala, India
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Startly is a web platform designed to connect students seeking practical experience with startups seeking talent and investors seeking suitable early-stage companies. The system combines role-specific profiles, startup job listings, student applications, resume-to-job matching, fundraising profiles, investor discovery, shortlist management, and an investor-interest workflow. It is implemented as a Django application with Django REST Framework APIs, server-rendered templates, and browser-side JavaScript. The matching functions are explainable keyword-based algorithms rather than machine-learning models. Student-job matching combines profile and skill data with text extracted locally from PDF or DOCX resumes and metadata from public GitHub repositories. Investor discovery ranks published startup profiles according to stated investment preferences. Founders can receive investor interest requests, review their status history, and respond; an approximate equity-dilution estimate is shown for applicable requests. This paper describes the platform's requirements, architecture, data model, workflows, matching methods, privacy controls, testing, limitations, and future development opportunities. It distinguishes implemented capabilities from production recommendations, including deployment hardening, stronger analytics event modelling, and expanded document and matching support.
+\end{abstract}
+
+\begin{IEEEkeywords}
+startup platform, student recruitment, investor discovery, Django, resume matching, fundraising
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Students often need a practical route to find internships and entry-level roles at young companies. Startups, in turn, may have limited recruiting resources and need to identify candidates whose skills correspond to a specific job. Investors face a related discovery problem: they need to find companies that fit their investment interests and communicate with founders efficiently. When these activities are handled through separate forms, profiles, and communication channels, it becomes difficult to keep information current and understand the state of an application or funding conversation.
+
+Startly addresses these needs through a shared platform with three primary account roles: student, startup, and investor. A student can create a professional profile, list skills and projects, upload a resume, browse job openings, and submit applications. A startup can publish its organization profile, post jobs with required skills, review applicants, and create a fundraising profile. An investor can describe investment interests, discover published startup profiles, save shortlisted companies, maintain a portfolio display, and express interest in a funding requirement.
+
+The project is intended as an integrated academic and demonstration application. It emphasizes end-to-end workflows and understandable recommendations rather than autonomous decision-making. Match results are explainable by showing matched and missing skills. Investor discovery provides criteria-based scores and explanations. Fundraising publication is controlled by the startup owner rather than an administrator. The investor-interest feature records non-binding requests and status history; it does not execute investments or generate legal agreements.
+
+The main contributions of the project are:
+\begin{itemize}
+    \item A role-specific web experience and set of APIs for students, startups, and investors.
+    \item A job application workflow that connects candidate profiles to startup job openings.
+    \item A bounded, keyword-based resume and GitHub metadata matching process.
+    \item Investor discovery using investment preferences and startup funding information.
+    \item Direct startup-controlled publication and an investor-interest request lifecycle.
+    \item Shared notifications, status history, analytics, and bookmarking capabilities.
+\end{itemize}
+
+\section{Problem Statement and Objectives}
+
+\subsection{Problem Statement}
+The platform addresses three connected problems. First, students need a discoverable place to present skills and project experience and apply for startup roles. Second, startups need a manageable way to publish openings, define required skills, and evaluate applicants. Third, investors and founders need a structured way to discover one another and begin a funding conversation. The system must support these workflows while limiting unnecessary profile fields, preserving account ownership, and making its matching results understandable.
+
+\subsection{Project Objectives}
+The objectives are to provide a unified user experience; maintain role-specific data; support job and fundraising publication; expose searchable, filterable startup and job information; calculate explainable compatibility estimates; record actions and decisions; and notify relevant participants. The platform should also protect profile and document information according to its visibility settings and should degrade gracefully when optional external data, such as a public GitHub profile, is unavailable.
+
+\section{Users and Functional Requirements}
+
+\subsection{Student}
+Students can register with a reduced set of details and complete their profile with education, location, biography, skills, project titles and links, GitHub and LinkedIn URLs, and a resume. They can view startup and job listings, open job details, submit applications, and review application status and history. Their profile information supplies text and skills used by the job matching function.
+
+\subsection{Startup}
+Startup accounts can maintain an organization profile, create job openings, choose required skills from the skills catalog, and manage whether a job is open. Applicants are visible under the relevant job. A startup can view a student's profile and request a match score for that student's resume and profile against the specific job. Startups can also create a fundraising profile and funding requirements. Profile publication and the draft state of each funding requirement are managed by the startup owner.
+
+\subsection{Investor}
+Investors can create an investor profile, describe industry, stage, funding-type, and business-model interests, and provide investment capacity. The profile includes a manually maintained portfolio display; portfolio entries are not independently verified. Investors can search and filter discoverable startups, inspect match explanations, record recently viewed companies, and maintain a shortlist. An investor can submit an interest request against an eligible published funding requirement with a proposed amount, investment type, and message.
+
+\subsection{Shared Requirements}
+The platform provides authentication, role-aware navigation, in-app notifications, notification email integration, histories for application and investment-interest status changes, profile visibility, and role-specific analytics. The investor-interest workflow supports Pending, More Information Requested, Accepted, and Rejected states. An investor can respond to a request for more information; that response returns the request to Pending for further founder review.
+
+\section{System Architecture}
+
+Startly is structured as a Django web application rather than a distributed microservice system. Django serves browser pages and provides URL routing and authentication [1]. Django REST Framework exposes JSON APIs used by the templates' JavaScript [2]. The client consists of Django templates, CSS, and vanilla JavaScript using browser \texttt{fetch} calls. The main application domains are separated into Django apps for frontend pages, students, startups, fundraising, investors, and activity.
+
+\begin{table}[htbp]
+\caption{Major Application Components}
+\label{tab:components}
+\centering
+\small
+\begin{tabular}{p{0.22\columnwidth} p{0.68\columnwidth}}
+\toprule
+\textbf{Component} & \textbf{Responsibilities}\\
+\midrule
+Frontend & Role-specific pages, forms, navigation, dashboards, and browser-side API interactions.\\
+Student & Student profiles, skills, projects, and profile serialization.\\
+Startups & Startup profiles, job openings, applications, skill matching, and applicant review.\\
+Fundraising & Fundraising profiles, publication visibility, funding requirements, allocations, milestones, and documents.\\
+Investors & Investor profiles, preferences, discovery, recommendations, shortlists, visits, portfolio entries, and interest requests.\\
+Activity & Notifications, email delivery, status histories, bookmarks, profile events, and analytics.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The database is SQLite in the development configuration [3]. Django's ORM maps the application models to relational tables. Uploaded content is stored through Django file fields; the code includes private storage for certain fundraising and investor documents. Notification delivery uses a configurable email backend. The development default is the console backend, so production email delivery requires configuration. Job matching can make an optional request to GitHub's public REST API to obtain public repository metadata [4]. No external language model or resume-parsing service is used.
+
+The principal request flow is: a user interacts with a browser page; JavaScript submits or retrieves data from an API endpoint; the API checks authentication and role or ownership; serializers validate and shape data; domain models and services update the database; and the page renders the returned result. This monolithic structure reduces deployment complexity for the demonstration but means that the web layer, API, and domain services are deployed together.
+
+\section{Data Model}
+
+The data model separates account identity from role-specific profiles. A Django user is associated with a student profile or investor profile; a startup record identifies its owner through a user relationship. Operational entities reference the profile or parent record to which they belong. Important relationships are summarized in Table~\ref{tab:entities}.
+
+\begin{table*}[htbp]
+\caption{Core Entities and Relationships}
+\label{tab:entities}
+\centering
+\small
+\begin{tabular}{p{0.18\textwidth} p{0.20\textwidth} p{0.52\textwidth}}
+\toprule
+\textbf{Domain} & \textbf{Entities} & \textbf{Key relationships and purpose}\\
+\midrule
+Accounts & User, Student, Startup, InvestorProfile & User is the shared authentication identity. Student and InvestorProfile each belong one-to-one to a user. Startup belongs to an owner user.\\
+Student and jobs & Skill, StudentSkill, StudentProject, JobOpening, JobApplication & StudentSkill links students to catalog skills. StudentProject belongs to a student. JobOpening belongs to a startup and links to required skills. JobApplication links one student to one job.\\
+Application activity & ApplicationStatusHistory & Each history record belongs to a job application and records its status, actor, note, and timestamp.\\
+Fundraising & FundraisingProfile, FundingRequirement & A startup has a fundraising profile. A profile can have multiple funding requirements, each independently draft or published.\\
+Funding detail & FundingAllocation, FundingMilestone, FundraisingTeamMember, ProductShowcase, StartupAchievement, FundraisingDocument & These records belong to a fundraising profile or funding requirement and describe resource allocation, milestones, people, products, traction, and documents.\\
+Investor preferences & InvestmentPreferences, InvestmentCapacity, InvestmentApproach & These records describe investment interests, capacity, and founder-support approach for an investor.\\
+Investor discovery & InvestorShortlistItem, InvestorStartupVisit, InvestorPortfolioEntry & Shortlist and visit records connect an investor to a fundraising profile. Portfolio entries are investor-maintained display records.\\
+Investor interest & InvestmentInterestRequest, InvestmentInterestHistory & A request connects an investor to a funding requirement. History records preserve state changes and associated notes. A uniqueness constraint prevents duplicate requests by the same investor for the same requirement.\\
+Activity & Notification, Bookmark, ProfileEngagement & Notifications belong to a user. Bookmarks connect an owner to a student or startup profile. Engagement records capture supported profile events.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The model uses database constraints where duplicate or invalid records should be prevented, including unique investor shortlists and unique investor-to-requirement interest requests. Foreign-key relationships define ownership and lifecycle behavior. Deleting a parent record generally removes dependent child records according to the configured cascading behavior. Profile and funding visibility are represented explicitly so that not every saved record is automatically public.
+
+\section{Core Workflows}
+
+\subsection{Registration and Profile Setup}
+The registration page collects shared account information and a role selection. It creates the corresponding student, startup, or investor record and starts an authenticated session. Role-specific profile pages allow users to update relevant information after registration. This approach avoids requiring every optional detail before a user can enter the platform.
+
+\subsection{Job Publishing and Applications}
+A startup creates a job with a title, description, employment type, location, requirements, and required skills. Job records belong to the startup and can be marked open or closed. Students browse open roles and submit applications. The startup reviews applicants in the context of the job and can inspect the student's profile, application information, and status history. Application states include Submitted, Viewed, Under Review, Shortlisted, Accepted, Rejected, and Withdrawn. Status changes can generate notifications for the relevant student or startup.
+
+\subsection{Resume-to-Job Matching}
+The matching process is implemented in the startup application code. It builds candidate text from the student's biography, course, college, project titles, listed skills, extracted resume text, and selected public GitHub repository metadata. It builds job text from the job title and description and compares that content to required skill names and description terms.
+
+When required skills and description terms are both available, the score gives 75 percent weight to required skills and 25 percent to description terms. If one category is absent, the remaining category is normalized to determine the score. Scores range from zero to ten and are rounded to one decimal place. The response includes up to five matched terms, up to five missing required skills, and source-status fields indicating whether resume and GitHub material were usable. If there are no comparable job skills or useful description terms, the score is zero and the response explains why.
+
+Resume extraction accepts PDF and DOCX files. PDF text is extracted with pypdf [5]; DOCX text is read from the document XML inside the Office Open XML archive [11]. Processing is bounded by file size, page count, XML size, and text length. Password-protected, unreadable, unsupported, oversized, or textless documents receive status codes rather than being treated as successfully parsed.
+
+For GitHub, the matcher validates that the supplied URL is a GitHub profile URL and uses its username to request the public repositories endpoint [12]. It considers repository names, descriptions, programming languages, and topics for non-fork repositories. It does not clone repositories, inspect source code, read README files, or access private repositories. The request has a short timeout and a maximum response size. Failure to contact GitHub does not prevent the rest of the profile match from being calculated.
+
+This method is deterministic and relatively easy to explain, but it does not understand semantic similarity, synonyms, skill proficiency, project quality, or context. Classical information-retrieval systems often use term weighting to distinguish informative terms [6], [7]; Startly currently uses bounded term-presence comparisons instead. A keyword may be present without demonstrating practical ability. Consequently, the score is an aid for human review and should not be treated as an automated hiring decision.
+
+\subsection{Investor Discovery}
+Investor discovery provides list, search, filter, sorting, shortlist, and recently viewed capabilities for published fundraising profiles. The recommendation score considers industry, stage, amount compatibility, location, funding type, and business model. Its standard criterion weights are 30, 20, 20, 10, 10, and 10 percent, respectively. The interface displays compatibility explanations and caveats to make the result more interpretable. A strict investment range can exclude opportunities outside the investor's entered capacity.
+
+Investor profiles can include a portfolio section where investors add company name, industry, stage, year, and visibility. These are user-entered profile claims and are not verified transactions. A shortlist is a private saved list and is distinct from a portfolio entry or an investment-interest request.
+
+\subsection{Fundraising and Publication}
+Startups can maintain a fundraising profile with an overview, problem and solution, products, team, achievements, documents, and funding requirements. Sections can have visibility settings. Profiles support Draft, Published, and Unpublished states. Funding requirements have their own draft state, allowing one requirement to be published without automatically publishing or unpublishing another. Active publishing is controlled by the startup owner and does not depend on administrator approval.
+
+\subsection{Investor Interest and Equity Estimate}
+An authenticated investor can submit an interest request for an eligible funding requirement. The request stores the investor, requirement, amount, currency snapshot, investment type, message, status, and timestamps. The founder's request inbox shows the request details, status history, and investor contact link. Founders can accept, reject, or request more information. If the founder requests information, the investor can reply through the investor dashboard; the request returns to Pending for the founder's next decision. Notifications are generated for both sides on relevant transitions.
+
+For equity requests, the interface estimates dilution using the investment amount and the funding requirement's current valuation:
+\begin{equation}
+\text{Estimated dilution (\%)} =
+\frac{\text{investment amount}}
+{\text{current valuation}+\text{investment amount}}\times 100.
+\label{eq:dilution}
+\end{equation}
+The displayed value is rounded to two decimal places. It is an informational estimate based on a pre-money valuation assumption. It is not a cap-table calculation, contractual ownership calculation, or substitute for legal and financial advice. The request workflow records interest and responses; it does not transfer money or finalize an investment.
+
+\subsection{Notifications and Analytics}
+The activity application stores notifications, including category, message, internal destination, read state, and email delivery status. Email sending is scheduled after database commit and uses the configured Django email backend. Application and investor-interest histories preserve state transitions independently of notification delivery.
+
+Analytics are role-specific. Student metrics summarize applications, in-progress applications, accepted applications, and profile views. Startup metrics include open roles, applications, profile views, and unique visitors. Investor metrics include startup visit records, distinct startup profiles, and current shortlist records. The current investor visit model keeps a unique record per investor and startup, updating its timestamp when revisited; therefore the viewed and unique counts can be identical, and daily activity represents the most recent stored visit timestamp rather than every historical click.
+
+\section{Security, Privacy, and Reliability}
+
+The application uses Django authentication and role-specific API checks. Sensitive mutations use CSRF protection when performed through browser sessions. Ownership checks scope operations such as startup job management, investor shortlist modification, and founder actions on interest requests. Serializers validate incoming fields and enforce constraints such as positive proposed investment amounts and valid choice values. These controls align with the framework's security guidance and common web-application security practices [8], [9], [10].
+
+Profile and fundraising visibility settings control what is shown publicly. Restricted and private documents should only be exposed through authorized routes. The code includes dedicated private storage classes for certain investor and fundraising documents. Notification destinations are restricted to internal paths by the notification interface. GitHub URL validation restricts requests to GitHub hosts and valid username patterns, while time and response-size limits reduce the impact of slow or large responses. Resume extraction also has size, page, and text limits, following secure upload-handling principles [15].
+
+The current settings are development-oriented. SQLite is the development database, the email backend defaults to console output, and deployment settings require production configuration. Before public deployment, operators should set a strong secret through environment configuration, disable debug mode, define allowed hosts, configure HTTPS and secure cookies, choose and back up a production database, set up private media delivery, and configure an actual email provider. Uploaded resumes and fundraising materials can contain sensitive personal or commercial information; retention, access, and deletion policies should be defined before production use. A formal privacy-risk assessment could use the NIST Privacy Framework as a planning reference [13].
+
+\section{Testing and Evaluation}
+
+The project uses Django's test framework for model, API, page, validation, ownership, and workflow tests. Tests cover registration, role access, investor discovery, shortlist and visits, fundraising visibility, publishing, job applications, match behavior, status history, notifications, and investor-interest request transitions. The investor-interest workflow was tested for submission, duplicate rejection, founder ownership, investor replies, status history, contact information visibility, dilution calculation, and notifications to both parties.
+
+During development, the full Django suite completed with 101 tests passing. Later focused suites covering investor and frontend changes also passed, along with Django's system check and migration consistency check. Browser checks confirmed that investor-facing startup profiles load and expose the interest form to an authenticated investor, and that role-specific dashboards render their main content. These results validate functional behavior in the development configuration; they do not represent a production load test, penetration test, or formal usability study.
+
+\section{Limitations and Future Work}
+
+\subsection{Current Limitations}
+The student-job matcher is based on lexical overlap and cannot reliably infer equivalent wording or evaluate the quality of a project. Resume extraction does not include OCR, so image-only scans may yield no text. GitHub matching uses public repository metadata rather than source code, README content, contribution history, or private projects. GitHub results can change over time and are fetched at match time.
+
+Investor discovery is a weighted scoring tool and depends on the accuracy and completeness of entered preferences and startup data. It does not establish financial suitability or guarantee an investment outcome. Portfolio entries are self-reported. The equity estimate uses a simplified formula and excludes option pools, existing share classes, convertible instruments, fees, negotiated terms, and other cap-table effects.
+
+Analytics are based on the events currently retained by the application. In particular, a unique per-startup investor visit record makes the investor's ``Startups viewed'' and ``Unique startups'' metrics redundant. The portfolio activity panel is a summary of shortlist and discovery counts rather than investment performance. Improving analytics requires an event-history model that records every visit separately and clearer metric names.
+
+The development environment is not production-ready by default. The project requires deployment hardening, operational logging, backups, media access controls, and an email provider. No payment processing, electronic signatures, due diligence data room, investment contract management, or cap-table integration is implemented.
+
+\subsection{Future Enhancements}
+Future work could add semantic skill matching with transparent explanations, configurable synonyms, OCR for scanned resumes, asynchronous GitHub retrieval with caching, and richer evidence-based applicant summaries. Investor discovery could support user-controlled weights and additional evaluation signals while preserving transparency. An append-only visit event model would improve analytics. A future accessibility evaluation could use WCAG 2.2 as a baseline; no formal accessibility audit has been conducted [14]. Further investor-interest enhancements could include threaded communication, decision deadlines, deal-document exchange, and integration with verified cap-table or transaction systems. Such features would require additional privacy, security, and legal review.
+
+\section{Conclusion}
+
+Startly brings student recruitment, startup fundraising profiles, and investor discovery into one role-aware web application. Its core workflows connect student skills and applications to startup jobs, allow startups to manage profile and funding publication, and let investors discover companies and communicate interest in specific funding requirements. Resume and GitHub data enrich job matching, while investor discovery uses explainable criteria-based scores. Status histories and notifications help participants follow application and investment-interest decisions.
+
+The implementation provides a functional prototype with a clear path for further development. Its matching scores are decision-support signals rather than automated decisions, and its investment features do not execute or verify financial transactions. Production deployment should prioritize security configuration, document privacy, analytics accuracy, and operational reliability. With these boundaries understood, Startly demonstrates how role-specific workflows and shared data can support collaboration among students, startups, and investors.
+
+\begin{thebibliography}{00}
+\bibitem{django}
+Django Software Foundation, ``Django documentation.'' [Online]. Available: \url{https://docs.djangoproject.com/}
+
+\bibitem{drf}
+Encode OSS Ltd., ``Django REST framework documentation.'' [Online]. Available: \url{https://www.django-rest-framework.org/}
+
+\bibitem{sqlite}
+SQLite Consortium, ``SQLite documentation.'' [Online]. Available: \url{https://www.sqlite.org/docs.html}
+
+\bibitem{github}
+GitHub, ``REST API endpoints for users.'' [Online]. Available: \url{https://docs.github.com/en/rest/users/users}
+
+\bibitem{pypdf}
+pypdf contributors, ``pypdf documentation.'' [Online]. Available: \url{https://pypdf.readthedocs.io/}
+
+\bibitem{manning}
+C. D. Manning, P. Raghavan, and H. Schütze, \textit{Introduction to Information Retrieval}. Cambridge, U.K.: Cambridge University Press, 2008. [Online]. Available: \url{https://nlp.stanford.edu/IR-book/}
+
+\bibitem{salton}
+G. Salton and C. Buckley, ``Term-weighting approaches in automatic text retrieval,'' \textit{Information Processing \& Management}, vol. 24, no. 5, pp. 513--523, 1988. [Online]. Available: \url{https://doi.org/10.1016/0306-4573(88)90021-0}
+
+\bibitem{django-security}
+Django Software Foundation, ``Security in Django.'' [Online]. Available: \url{https://docs.djangoproject.com/en/stable/topics/security/}
+
+\bibitem{owasp}
+OWASP Foundation, ``OWASP Top Ten: 2021.'' [Online]. Available: \url{https://owasp.org/Top10/2021/}
+
+\bibitem{nist}
+National Institute of Standards and Technology, ``Secure Software Development Framework (SSDF) Version 1.1,'' NIST Special Publication 800-218, Feb. 2022. [Online]. Available: \url{https://doi.org/10.6028/NIST.SP.800-218}
+
+\bibitem{ecma376}
+ECMA International, ``ECMA-376: Office Open XML File Formats,'' 5th ed., 2016. [Online]. Available: \url{https://ecma-international.org/publications-and-standards/standards/ecma-376/}
+
+\bibitem{github-repositories}
+GitHub, ``REST API endpoints for repositories: List repositories for a user.'' [Online]. Available: \url{https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user}
+
+\bibitem{nist-privacy}
+National Institute of Standards and Technology, ``NIST Privacy Framework: A Tool for Improving Privacy through Enterprise Risk Management, Version 1.0,'' Jan. 2020. [Online]. Available: \url{https://doi.org/10.6028/NIST.CSWP.01162020}
+
+\bibitem{wcag}
+World Wide Web Consortium, ``Web Content Accessibility Guidelines (WCAG) 2.2,'' W3C Recommendation, Oct. 2023. [Online]. Available: \url{https://www.w3.org/TR/WCAG22/}
+
+\bibitem{django-uploads}
+Django Software Foundation, ``File uploads.'' [Online]. Available: \url{https://docs.djangoproject.com/en/stable/topics/http/file-uploads/}
+\end{thebibliography}
+
+\end{document}

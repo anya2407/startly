@@ -7,6 +7,8 @@ class Student(models.Model):
     college = models.CharField(max_length=200)
     course = models.CharField(max_length=100)
     year = models.IntegerField()
+    city = models.CharField(max_length=100, blank=True)
+    country = models.CharField(max_length=100, blank=True)
     bio = models.TextField(blank=True)
     profile_picture = models.FileField(
         upload_to="profiles/pictures/",

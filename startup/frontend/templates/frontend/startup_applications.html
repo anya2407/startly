@@ -1,21 +1,26 @@
 {% extends "frontend/base.html" %}
 
-{% block title %}Applications — Startly{% endblock %}
+{% block title %}{% if job_id %}Job details — Startly{% else %}Applications — Startly{% endif %}{% endblock %}
 
 {% block content %}
 
 <section class="dashboard-header">
 
     <div>
-        <div class="eyebrow">STARTUP APPLICATIONS</div>
-        <h1>People who want to join your team.</h1>
+        <div class="eyebrow">{% if job_id %}JOB DETAILS &amp; APPLICANTS{% else %}STARTUP APPLICATIONS{% endif %}</div>
+        <h1>{% if job_id %}Job applicants{% else %}People who want to join your team.{% endif %}</h1>
         <p>
-            Review applications for all jobs belonging to this startup.
+            {% if job_id %}Review applicants for this role and manage its posting status.{% else %}Review applications for all jobs belonging to this startup.{% endif %}
         </p>
     </div>
 
 </section>
 
+{% if job_id %}
+<section id="startup-job-detail" class="section compact">
+    <div class="card loading">Loading job details…</div>
+</section>
+{% endif %}
 
 <section class="section compact">
 
@@ -37,6 +42,86 @@
 
 <script>
 
+const startupId = {{ startup_id }};
+const jobId = {{ job_id|default:"null" }};
+
+async function loadStartupJob() {
+    const detail = document.getElementById("startup-job-detail");
+    if (!detail || !jobId) return;
+
+    try {
+        const response = await fetch(`/api/startups/jobs/${jobId}/`);
+        const job = await response.json();
+        if (!response.ok) {
+            throw new Error(job.detail || job.error || "Could not load this job.");
+        }
+        const company = job.company || {};
+        const postedDate = job.created_at
+            ? new Date(job.created_at).toLocaleDateString()
+            : "Not available";
+        const updatedDate = job.updated_at
+            ? new Date(job.updated_at).toLocaleDateString()
+            : "Not available";
+        detail.innerHTML = `
+            <section class="job-company-overview">
+                ${company.profile_picture
+                    ? `<img class="job-company-logo" src="${escapeAttribute(company.profile_picture)}" alt="">`
+                    : ""}
+                <div>
+                    <div class="eyebrow">ABOUT THE COMPANY</div>
+                    <h2>${escapeHtml(company.name || "Company")}</h2>
+                    <div class="meta-row">
+                        ${company.industry ? `<span>${escapeHtml(company.industry)}</span>` : ""}
+                        ${company.location ? `<span>📍 ${escapeHtml(company.location)}</span>` : ""}
+                        ${company.website ? `<a href="${escapeAttribute(company.website)}" target="_blank" rel="noopener noreferrer">Company website ↗</a>` : ""}
+                    </div>
+                    <p class="job-detail-copy">${escapeHtml(company.description || "Company information is not available.")}</p>
+                </div>
+            </section>
+            <article class="card job-detail-card">
+                <div class="card-topline">
+                    <span class="eyebrow">${escapeHtml(job.employment_type || "Opportunity")}</span>
+                    <span class="status ${job.is_open ? "status-open" : "status-muted"}">
+                        ${job.is_open ? "Open" : "Closed"}
+                    </span>
+                </div>
+                <h1>${escapeHtml(job.title)}</h1>
+                <div class="job-key-details">
+                    <div><span>Location</span><strong>${escapeHtml(job.location || "Not specified")}</strong></div>
+                    <div><span>Duration</span><strong>${escapeHtml(job.duration || "Not specified")}</strong></div>
+                    <div><span>Job posted</span><strong>${escapeHtml(postedDate)}</strong></div>
+                    <div><span>Last updated</span><strong>${escapeHtml(updatedDate)}</strong></div>
+                </div>
+                <section class="job-detail-section">
+                    <h2>Job description</h2>
+                    <p class="job-detail-copy">${escapeHtml(job.description || "No description provided.")}</p>
+                </section>
+                <section class="job-detail-section">
+                    <h2>Skills</h2>
+                    <div class="tag-list">
+                        ${(job.required_skills || []).map(skill => `<span class="tag">${escapeHtml(skill)}</span>`).join("") || '<span class="profile-muted">No required skills listed</span>'}
+                    </div>
+                </section>
+                <section class="job-detail-section">
+                    <h2>What the company requires</h2>
+                    <p class="job-detail-copy">${escapeHtml(job.requirements || "No additional requirements specified.")}</p>
+                </section>
+                <div class="dashboard-actions">
+                    <button class="btn ${job.is_open ? "btn-danger" : "btn-secondary"} btn-small job-close-button"
+                        type="button" data-job-detail-toggle data-open="${job.is_open}"
+                        aria-label="${job.is_open ? "Close" : "Reopen"} ${escapeHtml(job.title)}">
+                        ${job.is_open ? "Close job" : "Reopen job"}
+                    </button>
+                    <a class="btn btn-secondary" href="/startup/${startupId}/applications/">View all applications</a>
+                </div>
+                <p class="profile-action-message" data-job-detail-message role="status" aria-live="polite"></p>
+            </article>
+        `;
+    } catch (error) {
+        detail.innerHTML = errorBox(error.message || "Could not load this job.");
+    }
+}
+
 async function loadApplications() {
 
     const applicationsBox =
@@ -44,11 +129,13 @@ async function loadApplications() {
 
     try {
 
+        const query = jobId ? `?job_id=${encodeURIComponent(jobId)}` : "";
         const response =
-            await fetch("/api/startups/my-applications/");
+            await fetch(`/api/startups/${startupId}/applications/${query}`);
 
         if (!response.ok) {
-            throw new Error("Could not load applications");
+            const data = await response.json();
+            throw new Error(data.detail || data.error || "Could not load applications");
         }
 
         const applications =
@@ -149,43 +236,41 @@ async function loadApplications() {
                     <div class="meta-row">
 
                         <span class="status">
-                            ${escapeHtml(
-                                application.status
-                            )}
+                            ${escapeHtml(application.status_label || application.status)}
                         </span>
 
                     </div>
-
-
-                    ${
-                        application.status === "PENDING"
-                            ? `
-                                <div class="dashboard-actions">
-
-                                    <button
-                                        class="btn btn-primary"
-                                        onclick="updateApplication(
-                                            ${application.id},
-                                            'ACCEPTED'
-                                        )"
-                                    >
-                                        Accept
-                                    </button>
-
-                                    <button
-                                        class="btn btn-secondary"
-                                        onclick="updateApplication(
-                                            ${application.id},
-                                            'REJECTED'
-                                        )"
-                                    >
-                                        Reject
-                                    </button>
-
-                                </div>
-                              `
-                            : ""
-                    }
+                    <div class="application-match">
+                        <button class="btn btn-secondary btn-small" type="button"
+                            data-application-match data-job-id="${application.job}"
+                            data-student-id="${application.student}"
+                            data-result-id="${application.id}">Match</button>
+                        <div id="application-match-${application.id}" class="match-result"
+                            role="status" aria-live="polite" hidden></div>
+                    </div>
+                    <ol class="application-status-timeline">
+                        ${(application.status_history || []).map(entry => `
+                            <li>
+                                <strong>${escapeHtml(entry.label)}</strong>
+                                <time datetime="${escapeHtml(entry.changed_at)}">
+                                    ${escapeHtml(new Date(entry.changed_at).toLocaleString())}
+                                </time>
+                                ${entry.note ? `<span>${escapeHtml(entry.note)}</span>` : ""}
+                            </li>
+                        `).join("")}
+                    </ol>
+                    <div class="dashboard-actions">
+                        ${({
+                            PENDING: [["VIEWED", "Mark viewed"], ["UNDER_REVIEW", "Review"], ["SHORTLISTED", "Shortlist"], ["ACCEPTED", "Accept"], ["REJECTED", "Reject"]],
+                            VIEWED: [["UNDER_REVIEW", "Review"], ["SHORTLISTED", "Shortlist"], ["ACCEPTED", "Accept"], ["REJECTED", "Reject"]],
+                            UNDER_REVIEW: [["SHORTLISTED", "Shortlist"], ["ACCEPTED", "Accept"], ["REJECTED", "Reject"]],
+                            SHORTLISTED: [["UNDER_REVIEW", "Return to review"], ["ACCEPTED", "Accept"], ["REJECTED", "Reject"]]
+                        }[application.status] || []).map(([nextStatus, label]) => `
+                            <button class="btn ${["ACCEPTED", "SHORTLISTED"].includes(nextStatus) ? "btn-primary" : "btn-secondary"}"
+                                type="button" data-application-id="${application.id}"
+                                data-application-status="${nextStatus}">${label}</button>
+                        `).join("")}
+                    </div>
 
                 </div>
 
@@ -203,10 +288,32 @@ async function loadApplications() {
 }
 
 
-async function updateApplication(
-    applicationId,
-    newStatus
-) {
+async function toggleJobStatus(button) {
+    const message = document.querySelector("[data-job-detail-message]");
+    button.disabled = true;
+    if (message) message.textContent = "";
+    try {
+        const response = await fetch(`/api/startups/jobs/${jobId}/`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+            },
+            body: JSON.stringify({is_open: button.dataset.open !== "true"}),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || data.error || "Could not update this job.");
+        }
+        await loadStartupJob();
+    } catch (error) {
+        if (message) message.textContent = error.message || "Could not update this job.";
+        button.disabled = false;
+    }
+}
+
+
+async function updateApplication(applicationId, newStatus) {
 
     try {
         const csrfToken =
@@ -254,11 +361,75 @@ async function updateApplication(
 
 }
 
+async function matchApplication(button) {
+    const result = document.getElementById(`application-match-${button.dataset.resultId}`);
+    button.disabled = true;
+    result.hidden = false;
+    result.textContent = "Calculating job match…";
+    try {
+        const response = await fetch(
+            `/api/startups/jobs/${encodeURIComponent(button.dataset.jobId)}/students/${encodeURIComponent(button.dataset.studentId)}/match/`
+        );
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not calculate the match.");
+        }
+        const matchedSkills = data.matched_skills.length
+            ? data.matched_skills.slice(0, 5).map(escapeHtml).join(", ")
+            : "No matching skills found.";
+        const missingSkills = data.missing_skills.length
+            ? data.missing_skills.slice(0, 5).map(escapeHtml).join(", ")
+            : data.required_skills_count
+                ? "No required skills are missing."
+                : "This job has no explicitly listed required skills.";
+        result.innerHTML = `
+            <div class="match-result-heading">
+                <span class="eyebrow">${escapeHtml(data.job_title)}</span>
+                <strong>${Number(data.score).toFixed(1)}<small> / 10</small></strong>
+            </div>
+            <div class="match-skills">
+                <h3>Top matched skills</h3>
+                <p>${matchedSkills}</p>
+            </div>
+            <p><strong>Missing required skills:</strong> ${missingSkills}</p>
+            <p class="match-sources">
+                Resume: ${escapeHtml(data.sources.resume.replace(/_/g, " "))};
+                GitHub: ${escapeHtml(data.sources.github.replace(/_/g, " "))}.
+            </p>
+            ${data.message ? `<p class="match-sources">${escapeHtml(data.message)}</p>` : ""}
+        `;
+    } catch (error) {
+        result.textContent = error.message || "Could not calculate the match.";
+    } finally {
+        button.disabled = false;
+    }
+}
 
-document.addEventListener(
-    "DOMContentLoaded",
-    loadApplications
-);
+
+document.getElementById("applications").addEventListener("click", event => {
+    const matchButton = event.target.closest("[data-application-match]");
+    if (matchButton) {
+        matchApplication(matchButton);
+        return;
+    }
+    const button = event.target.closest("[data-application-status]");
+    if (button) {
+        updateApplication(button.dataset.applicationId, button.dataset.applicationStatus);
+    }
+});
+
+const jobDetail = document.getElementById("startup-job-detail");
+if (jobDetail) {
+    jobDetail.addEventListener("click", event => {
+        const button = event.target.closest("[data-job-detail-toggle]");
+        if (button) toggleJobStatus(button);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadStartupJob();
+    loadApplications();
+});
 
 </script>
 

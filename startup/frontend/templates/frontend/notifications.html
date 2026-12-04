@@ -1,0 +1,24 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Notifications — Startly{% endblock %}
+
+{% block content %}
+<section class="activity-page" data-activity-page="notifications">
+    <header class="activity-page-header">
+        <div class="eyebrow">YOUR UPDATES</div>
+        <h1>Notifications</h1>
+        <p>Application changes and important activity from your Startly network.</p>
+    </header>
+    <div class="activity-toolbar">
+        <p id="notification-summary" aria-live="polite">Loading your notifications…</p>
+        <button id="mark-all-read" class="btn btn-secondary" type="button">Mark all as read</button>
+    </div>
+    <div id="notification-list" class="activity-list" aria-live="polite"></div>
+    <div id="activity-pagination" class="activity-pagination"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'frontend/js/activity_ui.js' %}" defer></script>
+{% endblock %}

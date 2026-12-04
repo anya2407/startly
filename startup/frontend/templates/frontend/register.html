@@ -34,7 +34,7 @@
 
     .account-type {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
         gap: 12px;
         margin-bottom: 30px;
     }
@@ -200,7 +200,7 @@
         </h1>
 
         <p class="auth-subtitle">
-            Join students and startups building what's next.
+            Join students, startups, and investors building what's next.
         </p>
 
 
@@ -255,6 +255,21 @@
 
                 </label>
 
+                <label>
+
+                    <input
+                        type="radio"
+                        name="account_type_selector"
+                        value="investor"
+                        onchange="showAccountType('investor')"
+                    >
+
+                    <span class="account-option">
+                        Investor
+                    </span>
+
+                </label>
+
             </div>
 
         </div>
@@ -283,39 +298,9 @@
                 </div>
 
 
-                <div class="form-row">
-
-                    <div class="form-group">
-
-                        <label for="first_name">
-                            First name
-                        </label>
-
-                        <input
-                            type="text"
-                            id="first_name"
-                            name="first_name"
-                            placeholder="First name"
-                        >
-
-                    </div>
-
-
-                    <div class="form-group">
-
-                        <label for="last_name">
-                            Last name
-                        </label>
-
-                        <input
-                            type="text"
-                            id="last_name"
-                            name="last_name"
-                            placeholder="Last name"
-                        >
-
-                    </div>
-
+                <div class="form-group">
+                    <label for="full_name">Your name</label>
+                    <input type="text" id="full_name" name="full_name" placeholder="Your name" required>
                 </div>
 
 
@@ -351,41 +336,9 @@
                 </div>
 
 
-                <div class="form-row">
-
-                    <div class="form-group">
-
-                        <label for="password">
-                            Password
-                        </label>
-
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            placeholder="Create a password"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="form-group">
-
-                        <label for="confirm_password">
-                            Confirm password
-                        </label>
-
-                        <input
-                            type="password"
-                            id="confirm_password"
-                            name="confirm_password"
-                            placeholder="Confirm password"
-                            required
-                        >
-
-                    </div>
-
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Create a password" required>
                 </div>
 
             </div>
@@ -397,80 +350,7 @@
                 id="student-fields"
                 class="form-section"
             >
-
-                <div class="form-section-title">
-                    Student details
-                </div>
-
-
-                <div class="form-row">
-
-                    <div class="form-group">
-
-                        <label for="college">
-                            College
-                        </label>
-
-                        <input
-                            type="text"
-                            id="college"
-                            name="college"
-                            placeholder="Your college"
-                        >
-
-                    </div>
-
-
-                    <div class="form-group">
-
-                        <label for="course">
-                            Course
-                        </label>
-
-                        <input
-                            type="text"
-                            id="course"
-                            name="course"
-                            placeholder="e.g. B.Tech CSE"
-                        >
-
-                    </div>
-
-                </div>
-
-
-                <div class="form-group">
-
-                    <label for="year">
-                        Year
-                    </label>
-
-                    <input
-                        type="number"
-                        id="year"
-                        name="year"
-                        min="1"
-                        max="10"
-                        placeholder="e.g. 3"
-                    >
-
-                </div>
-
-
-                <div class="form-group">
-
-                    <label for="bio">
-                        Bio
-                    </label>
-
-                    <textarea
-                        id="bio"
-                        name="bio"
-                        placeholder="Tell us a little about yourself..."
-                    ></textarea>
-
-                </div>
-
+                <p class="profile-muted">You can add your education, skills, and projects after signing up.</p>
             </div>
 
 
@@ -488,87 +368,33 @@
 
 
                 <div class="form-group">
-
-                    <label for="startup_name">
-                        Startup name
-                    </label>
-
-                    <input
-                        type="text"
-                        id="startup_name"
-                        name="startup_name"
-                        placeholder="Your startup name"
-                    >
-
+                    <label for="startup_name">Startup name</label>
+                    <input type="text" id="startup_name" name="startup_name" placeholder="Your startup name" required>
                 </div>
 
+            </div>
+
+            <div
+                id="investor-fields"
+                class="form-section"
+                style="display: none;"
+            >
+                <div class="form-section-title">Investor details</div>
 
                 <div class="form-group">
-
-                    <label for="description">
-                        Description
-                    </label>
-
-                    <textarea
-                        id="description"
-                        name="description"
-                        placeholder="What is your startup building?"
-                    ></textarea>
-
+                    <label for="investor_category">Account kind</label>
+                    <select id="investor_category" name="investor_category" onchange="showInvestorCategory()">
+                        <option value="INDIVIDUAL">Individual investor</option>
+                        <option value="ORGANIZATION">Organization</option>
+                    </select>
                 </div>
 
-
-                <div class="form-row">
-
+                <div id="organization-fields" style="display: none;">
                     <div class="form-group">
-
-                        <label for="website">
-                            Website
-                        </label>
-
-                        <input
-                            type="url"
-                            id="website"
-                            name="website"
-                            placeholder="https://..."
-                        >
-
+                        <label for="organization_name">Organization name</label>
+                        <input id="organization_name" name="organization_name" placeholder="Fund or organization name">
                     </div>
-
-
-                    <div class="form-group">
-
-                        <label for="location">
-                            Location
-                        </label>
-
-                        <input
-                            type="text"
-                            id="location"
-                            name="location"
-                            placeholder="e.g. Bangalore"
-                        >
-
-                    </div>
-
                 </div>
-
-
-                <div class="form-group">
-
-                    <label for="industry">
-                        Industry
-                    </label>
-
-                    <input
-                        type="text"
-                        id="industry"
-                        name="industry"
-                        placeholder="e.g. FinTech"
-                    >
-
-                </div>
-
             </div>
 
 
@@ -607,26 +433,52 @@ function showAccountType(type) {
     const startupFields =
         document.getElementById("startup-fields");
 
+    const investorFields =
+        document.getElementById("investor-fields");
+
     const accountType =
         document.getElementById("account_type");
 
+    const investorEmail = document.getElementById("email");
+    const startupName = document.getElementById("startup_name");
 
     accountType.value = type;
+    investorEmail.required = type === "investor";
+    startupName.required = type === "startup";
+    startupName.disabled = type !== "startup";
 
 
     if (type === "student") {
 
         studentFields.style.display = "block";
         startupFields.style.display = "none";
+        investorFields.style.display = "none";
 
-    } else {
+    } else if (type === "startup") {
 
         studentFields.style.display = "none";
         startupFields.style.display = "block";
+        investorFields.style.display = "none";
+
+    } else {
+        studentFields.style.display = "none";
+        startupFields.style.display = "none";
+        investorFields.style.display = "block";
+        showInvestorCategory();
 
     }
 
 }
+
+function showInvestorCategory() {
+    const organization = document.getElementById("investor_category").value === "ORGANIZATION";
+    document.getElementById("organization-fields").style.display =
+        organization ? "block" : "none";
+    document.getElementById("organization_name").required = organization;
+    document.getElementById("organization_name").disabled = !organization;
+}
+
+showAccountType("student");
 
 </script>
 

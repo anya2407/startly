@@ -129,6 +129,31 @@ class StudentApiPermissionTests(TestCase):
         self.owner.refresh_from_db()
         self.assertEqual(self.owner.email, "student@example.com")
 
+    def test_student_can_update_identity_education_and_weather_location(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.patch(
+            f"/api/students/{self.student.id}/",
+            {
+                "first_name": "Morgan",
+                "last_name": "Lee",
+                "college": "Updated College",
+                "course": "Computer Science",
+                "year": 3,
+                "city": "Toronto",
+                "country": "Canada",
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.owner.refresh_from_db()
+        self.student.refresh_from_db()
+        self.assertEqual(self.owner.get_full_name(), "Morgan Lee")
+        self.assertEqual(self.student.city, "Toronto")
+        self.assertEqual(self.student.country, "Canada")
+        self.assertEqual(response.data["name"], "Morgan Lee")
+
     def test_profile_picture_rejects_non_image_upload(self):
         self.client.force_authenticate(user=self.owner)
         upload = SimpleUploadedFile(

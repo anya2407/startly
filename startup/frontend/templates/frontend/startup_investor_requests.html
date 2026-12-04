@@ -1,0 +1,135 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Investor Requests — Startly{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">FUNDRAISING</div>
+        <h1>Investor requests</h1>
+        <p>Review investor interest, follow request history, and contact potential investors.</p>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card discovery-panel">
+        <form hidden>{% csrf_token %}</form>
+        <div id="startup-investor-request-list" class="card-grid">
+            <div class="loading">Loading investor requests...</div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const startupInterestCsrf = document.querySelector("[name=csrfmiddlewaretoken]")?.value;
+
+function renderInterestHistory(history) {
+    return history.length
+        ? `<ol class="interest-status-history">${history.map(entry => `
+            <li>
+                <strong>${escapeHtml(entry.status_label)}</strong>
+                <time datetime="${escapeHtml(entry.changed_at)}">${escapeHtml(new Date(entry.changed_at).toLocaleString())}</time>
+                ${entry.note ? `<p>${escapeHtml(entry.note)}</p>` : ""}
+            </li>
+        `).join("")}</ol>`
+        : "<p>No status updates yet.</p>";
+}
+
+function renderDilutionEstimate(request) {
+    if (request.investment_type !== "EQUITY") {
+        return '<p class="interest-dilution-estimate">Equity dilution is not applicable for this request.</p>';
+    }
+    if (request.estimated_equity_dilution_percentage == null) {
+        return '<p class="interest-dilution-estimate">Estimate unavailable. Add a current valuation to this funding requirement.</p>';
+    }
+    return `<p class="interest-dilution-estimate">Estimated equity dilution if accepted: ${escapeHtml(request.estimated_equity_dilution_percentage)}%</p>`;
+}
+
+function renderInvestorRequests(requests) {
+    const target = document.getElementById("startup-investor-request-list");
+    target.innerHTML = requests.length ? requests.map(request => {
+        const canRespond = ["PENDING", "MORE_INFO_REQUESTED"].includes(request.status);
+        const contact = request.investor_email
+            ? `<a class="btn btn-secondary btn-small" href="mailto:${escapeHtml(request.investor_email)}">Contact investor</a>`
+            : '<span class="profile-muted">Investor contact email unavailable.</span>';
+        return `
+            <article class="card result-card interest-request-card">
+                <div class="card-topline">
+                    <span class="eyebrow">${escapeHtml(request.funding_stage_label || "Funding opportunity")}</span>
+                    <span class="interest-status">${escapeHtml(request.status_label)}</span>
+                </div>
+                <h3>${escapeHtml(request.investor_name)}</h3>
+                <p><strong>Considering:</strong> ${escapeHtml(request.investment_amount)} ${escapeHtml(request.currency)}</p>
+                <p><strong>Investment type:</strong> ${escapeHtml(request.investment_type_label)}</p>
+                <p><strong>Message:</strong> ${escapeHtml(request.message)}</p>
+                ${renderDilutionEstimate(request)}
+                <div class="card-topline">${contact}</div>
+                <h4>Status history</h4>
+                ${renderInterestHistory(request.status_history || [])}
+                ${canRespond ? `
+                    <div class="interest-request-actions" data-request-id="${request.id}">
+                        <button class="btn btn-primary btn-small" type="button" data-interest-action="ACCEPT">Accept</button>
+                        <button class="btn btn-danger btn-small" type="button" data-interest-action="REJECT">Reject</button>
+                        <button class="btn btn-secondary btn-small" type="button" data-interest-action="REQUEST_INFO">Request more information</button>
+                        <p class="form-result" data-action-result role="status" aria-live="polite"></p>
+                    </div>
+                ` : ""}
+            </article>
+        `;
+    }).join("") : emptyBox("No investor requests yet. Requests submitted for your published funding opportunities will appear here.");
+}
+
+async function loadStartupInvestorRequests() {
+    const target = document.getElementById("startup-investor-request-list");
+    try {
+        const response = await fetch("/api/investors/startup-requests/");
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not load investor requests.");
+        }
+        renderInvestorRequests(data);
+    } catch (error) {
+        target.innerHTML = errorBox(error.message || "Could not load investor requests.");
+    }
+}
+
+document.getElementById("startup-investor-request-list").addEventListener(
+    "click",
+    async event => {
+        const button = event.target.closest("[data-interest-action]");
+        if (!button) return;
+        const card = button.closest(".interest-request-actions");
+        const result = card.querySelector("[data-action-result]");
+        const action = button.dataset.interestAction;
+
+        card.querySelectorAll("button").forEach(item => { item.disabled = true; });
+        result.textContent = "";
+        try {
+            const response = await fetch(
+                `/api/investors/startup-requests/${card.dataset.requestId}/`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": startupInterestCsrf
+                    },
+                    body: JSON.stringify({action})
+                }
+            );
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.detail || Object.values(data).flat().join(" "));
+            }
+            await loadStartupInvestorRequests();
+        } catch (error) {
+            result.textContent = error.message || "Could not update this investor request.";
+            card.querySelectorAll("button").forEach(item => { item.disabled = false; });
+        }
+    }
+);
+
+document.addEventListener("DOMContentLoaded", loadStartupInvestorRequests);
+</script>
+{% endblock %}

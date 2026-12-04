@@ -1,0 +1,32 @@
+{% extends "frontend/base.html" %}
+{% load static %}
+
+{% block title %}Analytics — Startly{% endblock %}
+
+{% block content %}
+<section class="analytics-page" data-activity-page="analytics">
+    <header class="activity-page-header">
+        <div class="eyebrow">YOUR MOMENTUM</div>
+        <h1>Analytics</h1>
+        <p>A clear snapshot of your applications, profile reach, or investor activity.</p>
+    </header>
+    <div id="analytics-error" aria-live="polite"></div>
+    <div id="analytics-metrics" class="analytics-metrics">
+        <div class="loading">Loading your analytics…</div>
+    </div>
+    <div class="analytics-panels">
+        <article class="chart-panel">
+            <h2 id="status-chart-title">Application status</h2>
+            <div id="analytics-status-chart" class="bar-chart"></div>
+        </article>
+        <article class="chart-panel">
+            <h2 id="activity-chart-title">Activity this week</h2>
+            <div id="analytics-activity-chart" class="bar-chart"></div>
+        </article>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'frontend/js/activity_ui.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "frontend/base.html" %}
+{% block title %}Startly — Students meet startups{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-copy-col">
+        <div class="eyebrow">For students & startups</div>
+        <h1>Find the people and opportunities that help you <em>build.</em></h1>
+        <p class="hero-copy">
+            Discover startups, explore skill-matched jobs, and connect with teams
+            looking for people like you.
+        </p>
+        <div class="hero-actions">
+            <a class="btn btn-primary" href="/jobs/">Explore jobs</a>
+            <a class="btn btn-secondary" href="/startups/">Discover startups</a>
+        </div>
+    </div>
+    <div class="hero-visual">
+        <div class="pin-card card-a">
+            <div class="top-row">
+                <span class="eyebrow">Internship</span>
+                <span class="status status-open">Open</span>
+            </div>
+            <h4>Backend Engineer Intern</h4>
+            <p class="muted">Remote · Python, PostgreSQL</p>
+        </div>
+        <div class="pin-card card-b">
+            <div class="top-row">
+                <span class="tag">Hiring</span>
+            </div>
+            <h4>Fieldnote — DevTools</h4>
+            <p class="muted">Bengaluru · 3 open roles</p>
+        </div>
+    </div>
+</section>
+
+<section class="stats-strip">
+    <div><strong>20+</strong><span>Skills tracked</span></div>
+    <div><strong>8</strong><span>Students</span></div>
+    <div><strong>5</strong><span>Startups</span></div>
+    <div><strong>8</strong><span>Open roles</span></div>
+</section>
+
+<section class="section">
+    <div class="section-heading">
+        <div>
+            <h2>Built around skills, not noise.</h2>
+        </div>
+    </div>
+
+    <div class="feature-grid">
+        <article class="feature-card">
+            <div class="icon">1</div>
+            <h3>Discover</h3>
+            <p>Search startups and jobs by skills, keywords, location, and role type.</p>
+        </article>
+        <article class="feature-card">
+            <div class="icon">2</div>
+            <h3>Connect</h3>
+            <p>See what teams are building and what skills their opportunities need.</p>
+        </article>
+        <article class="feature-card">
+            <div class="icon">3</div>
+            <h3>Apply</h3>
+            <p>Send applications directly to jobs and track what happens next.</p>
+        </article>
+    </div>
+</section>
+{% endblock %}

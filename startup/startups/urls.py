@@ -16,6 +16,7 @@ from .views import (
     IndustryListView,
     MyStartupView,
     MyStartupApplicationsView,
+    StudentJobMatchView,
 )
 
 
@@ -70,6 +71,11 @@ urlpatterns = [
     "jobs/<int:job_id>/apply/",
     JobApplicationCreateView.as_view(),
     name="job-apply"
+    ),
+    path(
+    "jobs/<int:job_id>/students/<int:student_id>/match/",
+    StudentJobMatchView.as_view(),
+    name="student-job-match",
     ),
     path(
     "applications/<int:application_id>/status/",

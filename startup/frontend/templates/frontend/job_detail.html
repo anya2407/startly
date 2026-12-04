@@ -125,64 +125,67 @@ async function loadJob() {
         const skills =
             await skillsRes.json();
 
+        if (!jobRes.ok) {
+            throw new Error(job.detail || job.error || "Could not load this job.");
+        }
+        if (!skillsRes.ok) {
+            throw new Error(skills.detail || skills.error || "Could not load job skills.");
+        }
+
+        const company = job.company || {};
+        const postedDate = job.created_at
+            ? new Date(job.created_at).toLocaleDateString()
+            : "Not available";
+        const updatedDate = job.updated_at
+            ? new Date(job.updated_at).toLocaleDateString()
+            : "Not available";
 
         detail.innerHTML = `
+            <section class="job-company-overview">
+                ${company.profile_picture
+                    ? `<img class="job-company-logo" src="${escapeAttribute(company.profile_picture)}" alt="">`
+                    : ""}
+                <div>
+                    <div class="eyebrow">ABOUT THE COMPANY</div>
+                    <h2>${escapeHtml(company.name || "Company")}</h2>
+                    <div class="meta-row">
+                        ${company.industry ? `<span>${escapeHtml(company.industry)}</span>` : ""}
+                        ${company.location ? `<span>📍 ${escapeHtml(company.location)}</span>` : ""}
+                        ${company.website ? `<a href="${escapeAttribute(company.website)}" target="_blank" rel="noopener noreferrer">Company website ↗</a>` : ""}
+                    </div>
+                    <p class="job-detail-copy">${escapeHtml(company.description || "Company information is not available.")}</p>
+                </div>
+            </section>
 
-            <div class="eyebrow">
-                ${escapeHtml(
-                    job.employment_type ||
-                    "OPPORTUNITY"
-                )}
-            </div>
-
-            <h1>
-                ${escapeHtml(job.title)}
-            </h1>
-
-            <p class="detail-copy">
-                ${escapeHtml(job.description)}
-            </p>
-
-            <div class="meta-row">
-
-                <span>
-                    📍
-                    ${escapeHtml(
-                        job.location ||
-                        "Location not specified"
-                    )}
-                </span>
-
-                <span
-                    class="status ${
-                        job.is_open
-                            ? "status-open"
-                            : "status-muted"
-                    }"
-                >
-                    ${
-                        job.is_open
-                            ? "Open"
-                            : "Closed"
-                    }
-                </span>
-
-            </div>
-
-            <div class="tag-list">
-
-                ${skills.map(
-                    s => `
-                        <span class="tag">
-                            ${escapeHtml(
-                                s.skill.name
-                            )}
-                        </span>
-                    `
-                ).join("")}
-
-            </div>
-
+            <article class="card job-detail-card">
+                <div class="card-topline">
+                    <span class="eyebrow">${escapeHtml(job.employment_type || "Opportunity")}</span>
+                    <span class="status ${job.is_open ? "status-open" : "status-muted"}">
+                        ${job.is_open ? "Open" : "Closed"}
+                    </span>
+                </div>
+                <h1>${escapeHtml(job.title)}</h1>
+                <div class="job-key-details">
+                    <div><span>Location</span><strong>${escapeHtml(job.location || "Not specified")}</strong></div>
+                    <div><span>Duration</span><strong>${escapeHtml(job.duration || "Not specified")}</strong></div>
+                    <div><span>Job posted</span><strong>${escapeHtml(postedDate)}</strong></div>
+                    <div><span>Last updated</span><strong>${escapeHtml(updatedDate)}</strong></div>
+                </div>
+                <section class="job-detail-section">
+                    <h2>Job description</h2>
+                    <p class="job-detail-copy">${escapeHtml(job.description || "No description provided.")}</p>
+                </section>
+                <section class="job-detail-section">
+                    <h2>Skills</h2>
+                    <div class="tag-list">
+                        ${skills.map(skill => `<span class="tag">${escapeHtml(skill.skill.name)}</span>`).join("") || '<span class="profile-muted">No required skills listed</span>'}
+                    </div>
+                </section>
+                <section class="job-detail-section">
+                    <h2>What the company requires</h2>
+                    <p class="job-detail-copy">${escapeHtml(job.requirements || "No additional requirements specified.")}</p>
+                </section>
+            </article>
         `;
 
     } catch (error) {

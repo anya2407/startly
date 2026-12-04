@@ -1,0 +1,204 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Publish Fundraising Profile — Startly{% endblock %}
+
+{% block content %}
+<div hidden>{% csrf_token %}</div>
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">PROFILE PUBLISHING</div>
+        <h1>Publish your profile.</h1>
+        <p>Save a draft, publish when ready, or unpublish whenever you choose.</p>
+        <div class="hero-actions">
+            <a class="btn btn-secondary" href="/fundraising-profile/">Edit Startup Profile</a>
+            <a class="btn btn-secondary" href="/funding-requirements/">Edit Funding Requirements</a>
+            <a class="btn btn-secondary" href="/startup-dashboard/">Back to Dashboard</a>
+        </div>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card">
+        <div class="fundraising-progress">
+            <div><strong>Profile completion</strong><span id="publishing-completion">Loading…</span></div>
+            <div class="progress-track"><div id="publishing-progress-bar"></div></div>
+            <div id="publishing-sections" class="section-status"></div>
+        </div>
+        <div id="publishing-status" class="publishing-status"></div>
+        <div id="publishing-feedback"></div>
+        <div id="publishing-missing" class="missing-sections"></div>
+        <div class="hero-actions">
+            <button type="button" class="btn btn-secondary" id="preview-owner-profile">Preview Profile</button>
+            <button type="button" class="btn btn-secondary" id="save-profile-draft">Save Draft</button>
+            <button type="button" class="btn btn-primary" id="publish-profile" hidden>Publish Profile</button>
+            <button type="button" class="btn btn-secondary" id="unpublish-profile" hidden>Unpublish</button>
+        </div>
+    </div>
+</section>
+
+<section class="section compact">
+    <div class="card">
+        <h2>Visibility settings</h2>
+        <p>Public sections appear to everyone. Restricted sections are visible to signed-in Startly users. Private sections are visible only to your startup.</p>
+        <div id="visibility-settings" class="visibility-settings"></div>
+        <button type="button" class="btn btn-secondary" id="save-visibility">Save visibility settings</button>
+    </div>
+</section>
+
+<section id="owner-preview" class="section compact" hidden>
+    <article class="card profile-preview"><div id="owner-preview-content"></div></article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const publishCsrf = document.cookie.split("; ").find(item => item.startsWith("csrftoken="))?.split("=")[1];
+const visibilitySections = {
+    startup_overview: "Startup overview",
+    problem_solution: "Problem and solution",
+    products: "Product showcase",
+    team: "Founding team",
+    traction: "Traction and achievements",
+    funding: "Funding overview",
+    allocations: "Funding allocation",
+    milestones: "Milestones",
+    documents: "Supporting documents"
+};
+let readiness = null;
+let profilePreview = null;
+
+async function publishApi(url, options = {}) {
+    const response = await fetch(url, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) {
+        const detail = data && (data.error || data.detail ||
+            (data.readiness?.missing ? `Missing: ${data.readiness.missing.join(", ")}` :
+            Object.values(data).flat().join(" ")));
+        throw new Error(detail || "Request failed.");
+    }
+    return data;
+}
+
+function showPublishingError(message) {
+    document.getElementById("publishing-feedback").innerHTML = errorBox(message);
+}
+
+async function loadPublishingDashboard() {
+    try {
+        readiness = await publishApi("/api/fundraising/me/readiness/");
+        document.getElementById("publishing-completion").textContent = `${readiness.percentage}%`;
+        document.getElementById("publishing-progress-bar").style.width = `${readiness.percentage}%`;
+        document.getElementById("publishing-sections").innerHTML = readiness.sections.map(section =>
+            `<a class="${section.complete ? "status-open" : "status-muted"}" href="${escapeHtml(section.url)}">${section.complete ? "✓" : "○"} ${escapeHtml(section.label)}</a>`
+        ).join("");
+        document.getElementById("publishing-status").innerHTML =
+            `<span class="status ${readiness.status === "PUBLISHED" ? "status-open" : "status-muted"}">${escapeHtml(readiness.status.replace(/_/g, " "))}</span>`;
+        document.getElementById("publishing-missing").innerHTML = readiness.missing.length
+            ? `<strong>Complete these items before publishing:</strong><ul>${readiness.sections.filter(item => !item.complete).map(item => `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.label)}</a></li>`).join("")}</ul>`
+            : '<div class="alert alert-success">Your profile is ready to publish.</div>';
+        document.getElementById("publish-profile").hidden = readiness.status === "PUBLISHED";
+        document.getElementById("publish-profile").disabled = !readiness.ready;
+        document.getElementById("unpublish-profile").hidden = readiness.status !== "PUBLISHED";
+        await loadVisibility();
+    } catch (error) {
+        showPublishingError(error.message);
+    }
+}
+
+async function loadVisibility() {
+    const data = await publishApi("/api/fundraising/me/visibility/");
+    document.getElementById("visibility-settings").innerHTML =
+        Object.entries(visibilitySections).map(([key, label]) => `
+            <label class="visibility-row">
+                <span>${escapeHtml(label)}</span>
+                <select data-visibility="${key}">
+                    ${["PUBLIC","RESTRICTED","PRIVATE"].map(level => `<option value="${level}" ${data.section_visibility[key] === level ? "selected" : ""}>${level[0] + level.slice(1).toLowerCase()}</option>`).join("")}
+                </select>
+                <small>Public: anyone. Restricted: signed-in Startly users. Private: your startup.</small>
+            </label>
+        `).join("");
+}
+
+document.getElementById("save-visibility").addEventListener("click", async () => {
+    const section_visibility = {};
+    document.querySelectorAll("[data-visibility]").forEach(select => {
+        section_visibility[select.dataset.visibility] = select.value;
+    });
+    try {
+        await publishApi("/api/fundraising/me/visibility/", {
+            method: "PATCH",
+            headers: {"Content-Type":"application/json","X-CSRFToken":publishCsrf},
+            body: JSON.stringify({section_visibility})
+        });
+        await loadPublishingDashboard();
+        document.getElementById("publishing-feedback").innerHTML = '<div class="alert alert-success">Visibility settings saved.</div>';
+    } catch (error) { showPublishingError(error.message); }
+});
+
+document.getElementById("save-profile-draft").addEventListener("click", async () => {
+    try {
+        readiness = await publishApi("/api/fundraising/me/draft/", {
+            method: "POST", headers: {"X-CSRFToken":publishCsrf}
+        });
+        await loadPublishingDashboard();
+        document.getElementById("publishing-feedback").innerHTML = '<div class="alert alert-success">Draft saved.</div>';
+    } catch (error) { showPublishingError(error.message); }
+});
+
+document.getElementById("publish-profile").addEventListener("click", async () => {
+    try {
+        readiness = await publishApi("/api/fundraising/me/publish/", {
+            method: "POST", headers: {"X-CSRFToken":publishCsrf}
+        });
+        await loadPublishingDashboard();
+        document.getElementById("publishing-feedback").innerHTML = '<div class="alert alert-success">Your profile is now published.</div>';
+    } catch (error) { showPublishingError(error.message); }
+});
+
+document.getElementById("unpublish-profile").addEventListener("click", async () => {
+    try {
+        readiness = await publishApi("/api/fundraising/me/unpublish/", {
+            method: "POST", headers: {"X-CSRFToken":publishCsrf}
+        });
+        await loadPublishingDashboard();
+    } catch (error) { showPublishingError(error.message); }
+});
+
+function previewMarkup(data) {
+    const profile = data.profile;
+    const visibility = profile.section_visibility || {};
+    const overview = visibility.startup_overview === "PUBLIC";
+    const problems = visibility.problem_solution === "PUBLIC";
+    const products = visibility.products === "PUBLIC";
+    const team = visibility.team === "PUBLIC";
+    const traction = visibility.traction === "PUBLIC";
+    const documents = visibility.documents === "PUBLIC"
+        ? profile.documents.filter(item => item.visibility === "PUBLIC") : [];
+    const funding = visibility.funding === "PUBLIC"
+        ? data.funding_requirements.filter(item => !item.is_draft) : [];
+    return `<div class="hero-actions"><a class="btn btn-secondary" href="/fundraising-profile/">Edit Profile</a><a class="btn btn-secondary" href="/funding-requirements/">Edit Funding Requirements</a><a class="btn btn-secondary" href="/startup-dashboard/">Back to Dashboard</a></div>
+        <div class="eyebrow">${overview ? escapeHtml(data.startup.industry || "STARTUP") : "STARTUP"}</div>
+        ${overview && profile.logo ? `<img class="public-startup-logo" src="${escapeHtml(profile.logo)}" alt="">` : ""}
+        <h2>${overview ? escapeHtml(data.startup.name) : "Startup profile"}</h2>
+        ${overview ? `<p>${escapeHtml(profile.tagline || "")}</p><p>${escapeHtml([profile.city, profile.country].filter(Boolean).join(", "))}</p><p>${escapeHtml(profile.description || "")}</p>` : "<p>Startup overview is not public.</p>"}
+        ${problems ? `<h3>Problem and solution</h3><p><strong>Problem:</strong> ${escapeHtml(profile.problem_statement || "")}</p><p><strong>Solution:</strong> ${escapeHtml(profile.proposed_solution || "")}</p><p><strong>Audience:</strong> ${escapeHtml(profile.target_audience || "")}</p><p><strong>What makes it different:</strong> ${escapeHtml(profile.usp || "")}</p>` : ""}
+        ${products ? `<h3>Products</h3>${profile.products.map(item => `<article class="public-product">${item.screenshots ? `<img src="${escapeHtml(item.screenshots)}" alt="">` : ""}<p><strong>${escapeHtml(item.product_name)}</strong> — ${escapeHtml(item.description)}</p><p>${escapeHtml(item.development_stage)} · ${escapeHtml(item.technologies_used)}</p>${item.product_url ? `<a href="${escapeHtml(item.product_url)}">Product ↗</a>` : ""} ${item.demo_video_url ? `<a href="${escapeHtml(item.demo_video_url)}">Demo video ↗</a>` : ""}</article>`).join("")}` : ""}
+        ${team ? `<h3>Founding team</h3>${profile.team_members.filter(item => item.public_consent).map(item => `<article class="public-team-member">${item.profile_picture ? `<img src="${escapeHtml(item.profile_picture)}" alt="">` : ""}<p><strong>${escapeHtml(item.full_name)}</strong> — ${escapeHtml(item.designation)}</p><p>${escapeHtml(item.skills || "")}</p><p>${escapeHtml(item.previous_experience || "")}</p>${item.linkedin_url ? `<a href="${escapeHtml(item.linkedin_url)}">LinkedIn ↗</a>` : ""}</article>`).join("")}` : ""}
+        ${traction ? `<h3>Traction and achievements</h3>${profile.achievements.map(item => `<p>${escapeHtml(item.customers_users ?? "—")} customers · ${escapeHtml(item.monthly_active_users ?? "—")} monthly active users · ${escapeHtml(item.revenue ?? "Revenue not provided")}</p><p>${escapeHtml(item.partnerships)} ${escapeHtml(item.awards)} ${escapeHtml(item.previous_achievements)}</p>`).join("")}` : ""}
+        ${funding.length ? `<h3>Funding requirements</h3>${funding.map(item => `<article class="public-funding"><p>${escapeHtml(item.funding_stage_label)} — ${escapeHtml(item.currency)} ${escapeHtml(item.funding_amount || "")}; ${escapeHtml(item.funding_type_label)} · ${escapeHtml(item.fundraising_status_label)}</p><p>${escapeHtml((item.funding_purpose || []).join(", "))}</p><p>${escapeHtml(item.funding_description)}</p>${visibility.allocations === "PUBLIC" ? `<h4>Allocation</h4>${item.allocations.map(allocation => `<p>${escapeHtml(allocation.category)}: ${escapeHtml(item.currency)} ${escapeHtml(allocation.amount)} (${escapeHtml(allocation.percentage)}%)</p>`).join("")}` : ""}${visibility.milestones === "PUBLIC" ? `<h4>Milestones</h4>${item.milestones.map(milestone => `<p><strong>${escapeHtml(milestone.title)}</strong> · ${escapeHtml(milestone.expected_completion_date || "")}<br>${escapeHtml(milestone.description)}<br>${escapeHtml(milestone.expected_outcome)}</p>`).join("")}` : ""}</article>`).join("")}` : ""}
+        ${documents.length ? `<h3>Supporting documents</h3>${documents.map(item => `<p>${item.file_url ? `<a href="${escapeHtml(item.file_url)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</p>`).join("")}` : ""}`;
+}
+
+document.getElementById("preview-owner-profile").addEventListener("click", async () => {
+    try {
+        profilePreview = await publishApi("/api/fundraising/me/preview/");
+        const section = document.getElementById("owner-preview");
+        section.hidden = false;
+        document.getElementById("owner-preview-content").innerHTML = previewMarkup(profilePreview);
+        section.scrollIntoView({behavior: "smooth"});
+    } catch (error) { showPublishingError(error.message); }
+});
+
+document.addEventListener("DOMContentLoaded", loadPublishingDashboard);
+</script>
+{% endblock %}

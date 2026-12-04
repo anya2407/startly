@@ -6,6 +6,8 @@ from django.db.models import Q
 
 from startups.models import JobApplication, Startup
 from startups.serializers import JobApplicationSerializer
+from investors.models import InvestorProfile
+from activity.services import record_profile_view
 
 from .serializers import (
     StudentSerializer,
@@ -73,6 +75,11 @@ class StudentListCreateView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
+        if InvestorProfile.objects.filter(user=request.user).exists():
+            return Response(
+                {"detail": "Investor accounts cannot create student profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         if Student.objects.filter(user=request.user).exists():
             return Response(
                 {"error": "A student profile already exists for this account"},
@@ -109,6 +116,11 @@ class StudentDetailView(APIView):
             return None
 
     def get(self, request, pk):
+        if InvestorProfile.objects.filter(user=request.user).exists():
+            return Response(
+                {"detail": "Investor accounts cannot browse student profiles."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         student = self.get_object(pk)
 
         if student is None:
@@ -117,6 +129,7 @@ class StudentDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        record_profile_view(student, request.user)
         serializer = StudentSerializer(student)
 
         return Response(serializer.data)
@@ -183,6 +196,11 @@ class StudentDetailView(APIView):
 class StudentSkillListView(APIView):
 
     def get(self, request, student_id):
+        if InvestorProfile.objects.filter(user=request.user).exists():
+            return Response(
+                {"detail": "Investor accounts cannot browse student skills."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         skills = StudentSkill.objects.filter(
             student_id=student_id
         )
@@ -257,6 +275,11 @@ class SkillListView(APIView):
 
 class StudentProjectListCreateView(APIView):
     def get(self, request, student_id):
+        if InvestorProfile.objects.filter(user=request.user).exists():
+            return Response(
+                {"detail": "Investor accounts cannot browse student projects."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         projects = StudentProject.objects.filter(student_id=student_id)
         return Response(StudentProjectSerializer(projects, many=True).data)
 
@@ -386,6 +409,8 @@ class MyStudentApplicationsView(APIView):
         ).select_related(
             "job",
             "job__startup"
+        ).prefetch_related(
+            "status_history"
         ).order_by("-applied_at")
 
         serializer = JobApplicationSerializer(

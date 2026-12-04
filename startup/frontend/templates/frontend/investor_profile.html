@@ -1,0 +1,453 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Investor Profile — Startly{% endblock %}
+
+{% block content %}
+<section class="section compact profile-page">
+    <article class="card profile-card">
+        <header class="profile-page-header">
+            <div id="investor-profile-heading" class="profile-heading-content">
+                <div class="loading">Loading your profile…</div>
+            </div>
+            <div class="profile-page-actions">
+                <a class="btn btn-secondary" href="/investor-dashboard/">Dashboard</a>
+                <button id="investor-edit-toggle" class="btn btn-primary" type="button" hidden>Edit Profile</button>
+            </div>
+        </header>
+        <div id="investor-profile-message" aria-live="polite"></div>
+        <div id="investor-profile-view" class="profile-summary" hidden></div>
+
+        <form id="investor-profile-form" class="profile-edit-form" enctype="multipart/form-data" hidden>
+            {% csrf_token %}
+            <div class="profile-form-section">
+                <h2>Profile information</h2>
+                <div class="profile-avatar-editor">
+                    <div id="investor-avatar-preview"></div>
+                    <div class="form-group">
+                        <label for="investor-picture">Profile picture</label>
+                        <input id="investor-picture" name="profile_picture" type="file" accept=".jpg,.jpeg,.png,.webp">
+                        <small>JPG, PNG or WebP · up to 5 MB</small>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-full-name">Full name</label>
+                        <input id="investor-full-name" name="full_name" maxlength="200" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-organization">Organization</label>
+                        <input id="investor-organization" name="organization_name" maxlength="200">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-type">Investor type</label>
+                        <select id="investor-type" name="investor_type">
+                            <option value="ANGEL">Angel Investor</option>
+                            <option value="VC">Venture Capital</option>
+                            <option value="INCUBATOR">Incubator</option>
+                            <option value="ACCELERATOR">Accelerator</option>
+                            <option value="CORPORATE">Corporate Investor</option>
+                            <option value="UNIVERSITY">University or Institution</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-designation">Role</label>
+                        <input id="investor-designation" name="designation" maxlength="150">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="investor-intro">Short introduction</label>
+                    <textarea id="investor-intro" name="short_description" maxlength="300" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="investor-description">About</label>
+                    <textarea id="investor-description" name="description" rows="4"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-city">City</label>
+                        <input id="investor-city" name="city" maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-country">Country</label>
+                        <input id="investor-country" name="country" maxlength="100">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-website">Website</label>
+                        <input id="investor-website" name="website" type="url">
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-linkedin">LinkedIn</label>
+                        <input id="investor-linkedin" name="linkedin_url" type="url">
+                    </div>
+                </div>
+                <label class="checkbox-row">
+                    <input id="investor-public" name="visibility" type="checkbox" value="PUBLIC">
+                    Make my profile public when eligible
+                </label>
+            </div>
+
+            <div class="profile-form-section">
+                <h2>Investment interests and capacity</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-industries">Industries of interest</label>
+                        <textarea id="investor-industries" rows="3" placeholder="One per line"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-stages">Startup stages</label>
+                        <textarea id="investor-stages" rows="3" placeholder="Idea, MVP, Pre-seed, Seed…"></textarea>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-funding-types">Funding types</label>
+                        <select id="investor-funding-types" multiple size="4">
+                            <option value="EQUITY">Equity</option>
+                            <option value="DEBT">Debt</option>
+                            <option value="GRANT">Grant</option>
+                            <option value="CONVERTIBLE">Convertible</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-business-models">Business models</label>
+                        <textarea id="investor-business-models" rows="3" placeholder="One per line"></textarea>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="investor-minimum">Minimum investment</label>
+                        <input id="investor-minimum" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-maximum">Maximum investment</label>
+                        <input id="investor-maximum" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="investor-currency">Currency</label>
+                        <input id="investor-currency" maxlength="3">
+                    </div>
+                </div>
+                <label class="checkbox-row">
+                    <input id="investor-strict-range" type="checkbox">
+                    Only recommend startups within this investment range
+                </label>
+                <label class="checkbox-row">
+                    <input id="investor-display-capacity" type="checkbox">
+                    Show investment range on my public profile
+                </label>
+                <div class="form-group">
+                    <label for="investor-approach">How I support founders (optional)</label>
+                    <textarea id="investor-approach" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div class="profile-form-actions">
+                <button class="btn btn-primary" type="submit">Save Profile</button>
+                <button id="investor-edit-cancel" class="btn btn-secondary" type="button">Cancel</button>
+            </div>
+        </form>
+    </article>
+
+    <article class="card profile-portfolio-card">
+        <div class="section-heading">
+            <div>
+                <div class="eyebrow">PORTFOLIO</div>
+                <h2>Selected investments</h2>
+            </div>
+        </div>
+        <div id="investor-portfolio-list" class="card-grid"></div>
+        <form id="investor-portfolio-form" class="portfolio-inline-form">
+            {% csrf_token %}
+            <h3>Add an investment</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="portfolio-company">Company</label>
+                    <input id="portfolio-company" required maxlength="200">
+                </div>
+                <div class="form-group">
+                    <label for="portfolio-industry">Industry</label>
+                    <input id="portfolio-industry">
+                </div>
+                <div class="form-group">
+                    <label for="portfolio-year">Investment year</label>
+                    <input id="portfolio-year" type="number" min="1900" max="2100">
+                </div>
+            </div>
+            <label class="checkbox-row">
+                <input id="portfolio-public" type="checkbox">
+                Include this investment on my public profile
+            </label>
+            <div id="investor-portfolio-message" aria-live="polite"></div>
+            <button class="btn btn-secondary" type="submit">Add investment</button>
+        </form>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const investorProfileCsrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+let currentInvestorProfile = null;
+let currentInvestorPreferences = null;
+let currentInvestorCapacity = null;
+let currentInvestorApproach = null;
+let investorEditMode = false;
+
+async function investorProfileApi(path, options = {}) {
+    options.headers = options.headers || {};
+    options.headers["X-CSRFToken"] = investorProfileCsrf;
+    if (options.body && !(options.body instanceof FormData)) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(path, options);
+    const data = response.status === 204 ? null : await response.json();
+    if (!response.ok) {
+        const detail = data?.detail || Object.entries(data || {}).map(
+            ([key, value]) => `${key}: ${Array.isArray(value) ? value.join(" ") : value}`
+        ).join(" ");
+        throw new Error(detail || "The request could not be completed.");
+    }
+    return data;
+}
+
+function investorProfileMessage(message, isError = false) {
+    const target = document.getElementById("investor-profile-message");
+    target.className = isError ? "alert alert-error" : "alert alert-success";
+    target.textContent = message;
+}
+
+function investorLines(value) {
+    return value.split("\n").map(item => item.trim()).filter(Boolean);
+}
+
+function fillInvestorProfileForm(profile, preferences, capacity, approach) {
+    const fields = {
+        "investor-full-name": profile.full_name,
+        "investor-organization": profile.organization_name,
+        "investor-type": profile.investor_type,
+        "investor-designation": profile.designation,
+        "investor-intro": profile.short_description || profile.description,
+        "investor-description": profile.description,
+        "investor-city": profile.city,
+        "investor-country": profile.country,
+        "investor-website": profile.website,
+        "investor-linkedin": profile.linkedin_url,
+        "investor-industries": (preferences.industries || []).join("\n"),
+        "investor-stages": (preferences.stages || []).join("\n"),
+        "investor-business-models": (preferences.business_models || []).join("\n"),
+        "investor-minimum": capacity.minimum_amount,
+        "investor-maximum": capacity.maximum_amount,
+        "investor-currency": capacity.currency || "USD",
+        "investor-approach": approach.value_add || approach.philosophy
+    };
+    Object.entries(fields).forEach(([id, value]) => {
+        document.getElementById(id).value = value || "";
+    });
+    document.getElementById("investor-public").checked = profile.visibility === "PUBLIC";
+    document.getElementById("investor-strict-range").checked =
+        capacity.strict_investment_range;
+    document.getElementById("investor-display-capacity").checked =
+        capacity.display_on_profile;
+    Array.from(document.getElementById("investor-funding-types").options).forEach(option => {
+        option.selected = (preferences.funding_types || []).includes(option.value);
+    });
+    document.getElementById("investor-avatar-preview").innerHTML =
+        profileAvatarMarkup(profile.profile_picture, profile.full_name || "Investor");
+}
+
+function renderInvestorProfile(profile, preferences, capacity, approach) {
+    const name = profile.organization_name || profile.full_name || "Investor";
+    const interests = (preferences.industries || []).concat(preferences.stages || []);
+    const range = capacity.minimum_amount || capacity.maximum_amount
+        ? `${escapeHtml(capacity.currency)} ${escapeHtml(capacity.minimum_amount || "Any")} – ${escapeHtml(capacity.maximum_amount || "Any")}`
+        : "Investment range not specified";
+    document.getElementById("investor-profile-heading").innerHTML = `
+        <div class="profile-avatar-wrap">${profileAvatarMarkup(profile.profile_picture, name)}</div>
+        <div>
+            <div class="eyebrow">INVESTOR PROFILE</div>
+            <h1>${escapeHtml(name)}</h1>
+            <p class="profile-muted">${escapeHtml(profile.investor_type.replaceAll("_", " "))} · ${escapeHtml([profile.city, profile.country].filter(Boolean).join(", ") || "Location not specified")}</p>
+        </div>
+    `;
+    document.getElementById("investor-profile-view").innerHTML = `
+        <div class="profile-summary-grid">
+            <section class="profile-section">
+                <h2>About</h2>
+                <p>${escapeHtml(profile.short_description || "Add a short introduction to your profile.")}</p>
+                ${profile.description ? `<p>${escapeHtml(profile.description)}</p>` : ""}
+                ${profile.designation ? `<p>${escapeHtml(profile.designation)}</p>` : ""}
+                <div class="profile-links">
+                    ${profile.website ? `<a href="${escapeHtml(profile.website)}" target="_blank" rel="noopener noreferrer">Website ↗</a>` : ""}
+                    ${profile.linkedin_url ? `<a href="${escapeHtml(profile.linkedin_url)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>` : ""}
+                </div>
+                <span class="status ${profile.visibility === "PUBLIC" ? "status-open" : "status-muted"}">
+                    ${profile.visibility === "PUBLIC" ? "Public profile" : "Private profile"}
+                </span>
+            </section>
+            <section class="profile-section">
+                <h2>Investment focus</h2>
+                <p><strong>Interests:</strong> ${escapeHtml(interests.join(", ") || "Not specified")}</p>
+                <p><strong>Funding types:</strong> ${escapeHtml((preferences.funding_types || []).join(", ") || "Not specified")}</p>
+                <p><strong>Business models:</strong> ${escapeHtml((preferences.business_models || []).join(", ") || "Not specified")}</p>
+                <p><strong>Range:</strong> ${range}</p>
+            </section>
+            ${approach.value_add || approach.philosophy
+                ? `<section class="profile-section profile-summary-wide"><h2>Founder support</h2><p>${escapeHtml(approach.value_add || approach.philosophy)}</p></section>`
+                : ""}
+        </div>
+    `;
+    fillInvestorProfileForm(profile, preferences, capacity, approach);
+    document.getElementById("investor-edit-toggle").hidden = false;
+    document.getElementById("investor-profile-view").hidden = investorEditMode;
+    document.getElementById("investor-profile-form").hidden = !investorEditMode;
+}
+
+async function loadInvestorProfile() {
+    try {
+        const [profile, preferences, capacity, portfolio, approach] = await Promise.all([
+            investorProfileApi("/api/investors/me/profile/"),
+            investorProfileApi("/api/investors/me/preferences/"),
+            investorProfileApi("/api/investors/me/capacity/"),
+            investorProfileApi("/api/investors/me/portfolio/"),
+            investorProfileApi("/api/investors/me/approach/")
+        ]);
+        currentInvestorProfile = profile;
+        currentInvestorPreferences = preferences;
+        currentInvestorCapacity = capacity;
+        currentInvestorApproach = approach;
+        renderInvestorProfile(profile, preferences, capacity, approach);
+        renderInvestorPortfolio(portfolio);
+    } catch (error) {
+        investorProfileMessage(error.message || "Could not load investor profile.", true);
+    }
+}
+
+function renderInvestorPortfolio(entries) {
+    const target = document.getElementById("investor-portfolio-list");
+    target.innerHTML = entries.length ? entries.map(entry => `
+        <article class="card result-card">
+            <div class="card-topline">
+                <span class="eyebrow">${escapeHtml(entry.industry || "PORTFOLIO")}</span>
+                <span class="status status-muted">${escapeHtml(entry.visibility)}</span>
+            </div>
+            <h3>${escapeHtml(entry.company_name)}</h3>
+            <p>${escapeHtml(entry.investment_year || "Year not specified")}</p>
+            <button class="btn btn-secondary" type="button" data-remove-portfolio="${entry.id}">Remove</button>
+        </article>
+    `).join("") : emptyBox("No portfolio entries added yet.");
+}
+
+function setInvestorEditMode(enabled) {
+    investorEditMode = enabled;
+    document.getElementById("investor-profile-view").hidden = enabled;
+    document.getElementById("investor-profile-form").hidden = !enabled;
+    document.getElementById("investor-edit-toggle").textContent =
+        enabled ? "View Profile" : "Edit Profile";
+    document.getElementById("investor-profile-message").textContent = "";
+    if (!enabled) {
+        fillInvestorProfileForm(
+            currentInvestorProfile,
+            currentInvestorPreferences,
+            currentInvestorCapacity,
+            currentInvestorApproach
+        );
+    }
+}
+
+document.getElementById("investor-edit-toggle").addEventListener("click", () => {
+    setInvestorEditMode(!investorEditMode);
+});
+document.getElementById("investor-edit-cancel").addEventListener("click", () => {
+    setInvestorEditMode(false);
+});
+document.getElementById("investor-picture").addEventListener("change", event => {
+    const picture = event.target.files[0];
+    if (picture) {
+        document.getElementById("investor-avatar-preview").innerHTML =
+            profileAvatarMarkup(URL.createObjectURL(picture), "Selected profile picture");
+    }
+});
+document.getElementById("investor-profile-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    if (!formData.get("profile_picture")?.size) formData.delete("profile_picture");
+    formData.set("visibility", document.getElementById("investor-public").checked ? "PUBLIC" : "PRIVATE");
+    const preferences = {
+        industries: investorLines(document.getElementById("investor-industries").value),
+        stages: investorLines(document.getElementById("investor-stages").value),
+        funding_types: Array.from(document.getElementById("investor-funding-types").selectedOptions)
+            .map(option => option.value),
+        business_models: investorLines(document.getElementById("investor-business-models").value),
+    };
+    const capacity = {
+        minimum_amount: document.getElementById("investor-minimum").value || null,
+        maximum_amount: document.getElementById("investor-maximum").value || null,
+        currency: document.getElementById("investor-currency").value || "USD",
+        strict_investment_range: document.getElementById("investor-strict-range").checked,
+        display_on_profile: document.getElementById("investor-display-capacity").checked
+    };
+    try {
+        await investorProfileApi("/api/investors/me/profile/", {
+            method: "PATCH",
+            body: formData
+        });
+        await investorProfileApi("/api/investors/me/preferences/", {
+            method: "PATCH",
+            body: preferences
+        });
+        await investorProfileApi("/api/investors/me/capacity/", {
+            method: "PATCH",
+            body: capacity
+        });
+        await investorProfileApi("/api/investors/me/approach/", {
+            method: "PATCH",
+            body: {value_add: document.getElementById("investor-approach").value}
+        });
+        await loadInvestorProfile();
+        setInvestorEditMode(false);
+        investorProfileMessage("Profile saved.");
+    } catch (error) {
+        investorProfileMessage(error.message || "Could not save your profile.", true);
+    }
+});
+document.getElementById("investor-portfolio-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    try {
+        await investorProfileApi("/api/investors/me/portfolio/", {
+            method: "POST",
+            body: {
+                company_name: document.getElementById("portfolio-company").value,
+                industry: document.getElementById("portfolio-industry").value,
+                investment_year: document.getElementById("portfolio-year").value || null,
+                visibility: document.getElementById("portfolio-public").checked ? "PUBLIC" : "PRIVATE"
+            }
+        });
+        event.currentTarget.reset();
+        await loadInvestorProfile();
+        document.getElementById("investor-portfolio-message").textContent = "Investment added.";
+    } catch (error) {
+        document.getElementById("investor-portfolio-message").textContent = error.message;
+    }
+});
+document.getElementById("investor-portfolio-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-remove-portfolio]");
+    if (!button) return;
+    try {
+        await investorProfileApi(`/api/investors/me/portfolio/${button.dataset.removePortfolio}/`, {
+            method: "DELETE"
+        });
+        await loadInvestorProfile();
+    } catch (error) {
+        document.getElementById("investor-portfolio-message").textContent = error.message;
+    }
+});
+document.addEventListener("DOMContentLoaded", loadInvestorProfile);
+</script>
+{% endblock %}

@@ -25,6 +25,9 @@ urlpatterns = [
     path("", include("frontend.urls")),
     path("api/students/", include("student.urls")),
     path("api/startups/",include("startups.urls")),
+    path("api/fundraising/", include("fundraising.urls")),
+    path("api/investors/", include("investors.urls")),
+    path("api/activity/", include("activity.urls")),
 ]
 
 if settings.DEBUG:

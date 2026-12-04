@@ -1,0 +1,112 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Investor Profile — Startly{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+    <div>
+        <div class="eyebrow">INVESTOR PROFILE</div>
+        <div id="public-investor-avatar" class="public-investor-avatar"></div>
+        <h1 id="public-investor-name">Loading profile…</h1>
+        <p id="public-investor-introduction"></p>
+    </div>
+</section>
+<section class="section compact">
+    <div id="public-investor-details" class="card-grid"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadPublicInvestorProfile() {
+    const publicId = "{{ public_id|escapejs }}";
+    try {
+        const response = await fetch(`/api/investors/profiles/${publicId}/`);
+        const profile = await response.json();
+        if (!response.ok) throw new Error(profile.detail || "This profile is unavailable.");
+
+        document.getElementById("public-investor-name").textContent =
+            profile.organization_name || profile.full_name;
+        document.getElementById("public-investor-avatar").innerHTML =
+            profileAvatarMarkup(
+                profile.profile_picture,
+                profile.organization_name || profile.full_name
+            );
+        document.getElementById("public-investor-introduction").textContent =
+            profile.short_description || "";
+
+        const details = [];
+        details.push(`
+            <article class="card result-card">
+                <div class="eyebrow">${escapeHtml(profile.investor_type)}</div>
+                <h2>About</h2>
+                <p>${escapeHtml(profile.description || "No additional description.")}</p>
+                <div class="meta-row">
+                    <span>${escapeHtml([profile.city, profile.country].filter(Boolean).join(", "))}</span>
+                </div>
+                ${profile.website ? `<a href="${escapeHtml(profile.website)}" rel="noopener noreferrer">Website</a>` : ""}
+                ${profile.linkedin_url ? `<p><a href="${escapeHtml(profile.linkedin_url)}" rel="noopener noreferrer">LinkedIn</a></p>` : ""}
+            </article>
+        `);
+
+        if (profile.capacity) {
+            details.push(`
+                <article class="card result-card">
+                    <div class="eyebrow">CAPACITY</div>
+                    <h2>Investment range</h2>
+                    <p>${escapeHtml(profile.capacity.currency)} ${escapeHtml(profile.capacity.minimum_amount || "—")} – ${escapeHtml(profile.capacity.maximum_amount || "—")}</p>
+                </article>
+            `);
+        }
+
+        if (profile.preferences) {
+            details.push(`
+                <article class="card result-card">
+                    <div class="eyebrow">PREFERENCES</div>
+                    <h2>Investment focus</h2>
+                    <p>Industries: ${escapeHtml(profile.preferences.industries.join(", ") || "Not specified")}</p>
+                    <p>Stages: ${escapeHtml(profile.preferences.stages.join(", ") || "Not specified")}</p>
+                    <p>Funding types: ${escapeHtml(profile.preferences.funding_types.join(", ") || "Not specified")}</p>
+                    <p>Business models: ${escapeHtml(profile.preferences.business_models.join(", ") || "Not specified")}</p>
+                </article>
+            `);
+        }
+
+        if (profile.approach) {
+            details.push(`
+                <article class="card result-card">
+                    <div class="eyebrow">APPROACH</div>
+                    <h2>Working with founders</h2>
+                    <p>${escapeHtml(profile.approach.philosophy || "")}</p>
+                    <p>${escapeHtml(profile.approach.value_add || "")}</p>
+                    <p>${escapeHtml(profile.approach.decision_process || "")}</p>
+                    <p>${escapeHtml(profile.approach.typical_timeline || "")}</p>
+                    <p>${escapeHtml(profile.approach.involvement || "")}</p>
+                </article>
+            `);
+        }
+
+        profile.portfolio.forEach(entry => {
+            details.push(`
+                <article class="card result-card">
+                    <div class="eyebrow">${escapeHtml(entry.industry || "PORTFOLIO")}</div>
+                    <h2>${escapeHtml(entry.company_name)}</h2>
+                    <p>${escapeHtml(entry.description || "")}</p>
+                    <div class="meta-row">
+                        <span>${escapeHtml(entry.stage || "")}</span>
+                        <span>${escapeHtml(entry.investment_year || "")}</span>
+                    </div>
+                    ${entry.website ? `<a href="${escapeHtml(entry.website)}" rel="noopener noreferrer">Company website</a>` : ""}
+                </article>
+            `);
+        });
+        document.getElementById("public-investor-details").innerHTML = details.join("");
+    } catch (error) {
+        document.getElementById("public-investor-name").textContent = "Profile unavailable";
+        document.getElementById("public-investor-introduction").textContent = error.message;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", loadPublicInvestorProfile);
+</script>
+{% endblock %}
