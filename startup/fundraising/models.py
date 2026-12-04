@@ -49,11 +49,23 @@ def validate_image(file):
         raise ValidationError("Image size cannot exceed 5 MB.")
 
 
-@deconstructible
-class PrivateFundraisingStorage(FileSystemStorage):
-    def __init__(self):
-        private_location = os.path.join(str(settings.BASE_DIR), "_private_fundraising")
-        super().__init__(location=private_location, base_url=None)
+if settings.USE_SUPABASE_STORAGE:
+    from storages.backends.s3 import S3Storage
+
+    @deconstructible
+    class PrivateFundraisingStorage(S3Storage):
+        def __init__(self):
+            options = dict(settings.STORAGES["default"]["OPTIONS"])
+            options["location"] = "_private_fundraising"
+            super().__init__(**options)
+else:
+    @deconstructible
+    class PrivateFundraisingStorage(FileSystemStorage):
+        def __init__(self):
+            private_location = os.path.join(
+                str(settings.PRIVATE_MEDIA_ROOT), "_private_fundraising"
+            )
+            super().__init__(location=private_location, base_url=None)
 
 
 class FundraisingProfile(models.Model):
